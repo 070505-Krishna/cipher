@@ -1,0 +1,104 @@
+.about-split {
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr;
+  gap: clamp(1.75rem, 4vw, 3rem);
+  align-items: center;
+}
+
+.about-copy {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+}
+
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.about-brand-card {
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.about-brand-card__img {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+  margin: 0 auto 1rem;
+}
+
+.about-brand-card__tagline {
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--accent-crimson);
+  margin-bottom: 0.25rem;
+}
+
+.about-brand-card__fullform {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 0.35rem;
+}
+
+.about-brand-card__caption {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.about-tracks-heading {
+  margin-bottom: 1.75rem;
+}
+
+.about-tracks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.about-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+
+.ethics-card {
+  border-left: 4px solid var(--accent-crimson);
+  background-color: var(--bg-cream);
+}
+
+.ethics-list {
+  margin: 1.25rem 0 0;
+  padding-left: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  .about-split {
+    grid-template-columns: 1fr;
+  }
+
+  .about-tracks-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .about-tracks-grid {
+    grid-template-columns: 1fr;
+  }
+}

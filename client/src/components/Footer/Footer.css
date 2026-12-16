@@ -1,0 +1,123 @@
+.site-footer {
+  background-color: #111111;
+  color: #e7e5e4;
+  padding: 3.5rem 0 1.75rem;
+  border-top: 4px solid var(--accent-crimson);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1.2fr;
+  gap: 2.25rem;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.site-footer__logo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.site-footer__emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  background-color: #ffffff;
+}
+
+.site-footer__name {
+  display: flex;
+  gap: 0.28rem;
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.site-footer__name-red {
+  color: var(--accent-crimson);
+}
+
+.site-footer__college {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #a8a29e;
+  margin-top: 2px;
+}
+
+.site-footer__desc,
+.site-footer__meta {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #a8a29e;
+}
+
+.site-footer__heading {
+  margin: 0 0 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.site-footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  color: #d6d3d1;
+}
+
+.site-footer__list a:hover,
+.site-footer__btn:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.site-footer__btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #d6d3d1;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.site-footer__bottom {
+  padding-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.82rem;
+  color: #78716c;
+}
+
+.site-footer__motto {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent-crimson);
+}
+
+@media (max-width: 900px) {
+  .site-footer__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .site-footer__grid {
+    grid-template-columns: 1fr;
+  }
+}
