@@ -16,7 +16,7 @@ const TEAM_SECTIONS = [
     kicker: 'EXECUTIVE COMMITTEE',
     title: 'Executive Committee',
     subtitle:
-      'President, Vice Presidents, General Secretary, Technical Secretary, Treasurer, and Student Coordinator leading club operations.',
+      'President, Vice Presidents, General Secretary, Technical Secretary, Treasurer, and Student Coordinators leading club operations.',
   },
   {
     key: 'steering',
@@ -43,7 +43,6 @@ const TEAM_SECTIONS = [
 
 const GROUP_FILTERS = [
   { key: 'all', label: 'All Teams' },
-  { key: 'faculty', label: 'Faculty Coordinators' },
   { key: 'executive', label: 'Executive Committee' },
   { key: 'steering', label: 'Steering Committee' },
   { key: 'operations', label: 'PR, Org & Design' },
@@ -158,7 +157,7 @@ export default function TeamPage() {
             <span className="page-title__accent">CIPHER CLUB.</span>
           </h1>
           <p className="page-lead">
-            Institutional patronage, Faculty Coordinators, Executive Committee, Steering Committee,
+            Institutional patronage, Executive Committee, Steering Committee,
             PR, Organizing, Design, and Technical Leads driving Cipher Club at OUCE.
           </p>
         </div>

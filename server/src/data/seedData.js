@@ -44,7 +44,7 @@ export const SEED_PATRONAGE = [
   },
   {
     id: 'principal',
-    role: 'Faculty Adviser',
+    role: 'Faculty Advisor',
     institution: 'Principal, OUCE, Osmania University',
     name: 'Prof. P. Chandra Shekar',
     photoUrl: '/media/principal.jpg',
@@ -281,33 +281,7 @@ export const SEED_EVENTS = [
 ];
 
 export const SEED_TEAM = [
-  // Faculty Coordinators
-  {
-    name: 'Faculty Coordinator 1',
-    role: 'Faculty Coordinator',
-    group: 'faculty',
-    track: 'Department of CSE · OUCE',
-    department: 'University College of Engineering, Osmania University',
-    bio: 'Faculty Coordinator guiding Cipher Club governance, cybersecurity labs, and institutional approvals at OUCE.',
-    photoUrl: '',
-    github: '',
-    linkedin: '',
-    order: 1,
-  },
-  {
-    name: 'Faculty Coordinator 2',
-    role: 'Faculty Coordinator',
-    group: 'faculty',
-    track: 'Cyber Security & Systems · OUCE',
-    department: 'University College of Engineering, Osmania University',
-    bio: 'Mentors student workshops, hackathons, and inter-college technical collaborations.',
-    photoUrl: '',
-    github: '',
-    linkedin: '',
-    order: 2,
-  },
-
-  // Executive Committee: President, 2 VPs, General Sec, Tech Sec, Treasurer, Student Coordinator
+  // Executive Committee: President, 2 VPs, General Sec, Tech Sec, Treasurer, Student Coordinators
   {
     name: 'Nisha Baheti',
     role: 'President',
@@ -318,7 +292,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/nisha-baheti.jpg',
     github: '',
     linkedin: '',
-    order: 3,
+    order: 1,
   },
   {
     name: 'Lalita Bhuvaneswari',
@@ -330,7 +304,7 @@ export const SEED_TEAM = [
     photoUrl: '',
     github: '',
     linkedin: '',
-    order: 4,
+    order: 2,
   },
   {
     name: 'Sadiya Maheen Siddiqui',
@@ -342,7 +316,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/sadiya-maheen-siddiqui.jpg',
     github: '',
     linkedin: '',
-    order: 5,
+    order: 3,
   },
   {
     name: 'Ch. Madhu',
@@ -354,7 +328,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/madhu.jpg',
     github: '',
     linkedin: '',
-    order: 6,
+    order: 4,
   },
   {
     name: 'P. Likhith Kumar',
@@ -366,7 +340,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/p-likhith-kumar.jpg',
     github: '',
     linkedin: '',
-    order: 7,
+    order: 5,
   },
   {
     name: 'Chinthala Raghuveera',
@@ -375,10 +349,10 @@ export const SEED_TEAM = [
     track: 'Executive Committee · Finance & Grants',
     department: 'OUCE',
     bio: 'Manages club budgeting, fest resources, prize pools, and sponsorship accounting.',
-    photoUrl: '',
+    photoUrl: '/media/members/chinthala-raghuveera.jpg',
     github: '',
     linkedin: '',
-    order: 8,
+    order: 6,
   },
   {
     name: 'Kusangi Sruthi',
@@ -388,6 +362,30 @@ export const SEED_TEAM = [
     department: 'OUCE',
     bio: 'Coordinates student engagement, onboarding, and cross-branch participation at OUCE.',
     photoUrl: '/media/members/kusangi-sruthi.jpg',
+    github: '',
+    linkedin: '',
+    order: 7,
+  },
+  {
+    name: 'Devaraj Boda',
+    role: 'Student Coordinator',
+    group: 'executive',
+    track: 'Executive Committee · Student Coordination',
+    department: 'OUCE',
+    bio: 'Supports student mobilization, event coordination, and inter-branch participation at OUCE.',
+    photoUrl: '/media/members/devaraj-boda.jpg',
+    github: '',
+    linkedin: '',
+    order: 8,
+  },
+  {
+    name: 'Mohammed Fahad Khan',
+    role: 'Student Coordinator',
+    group: 'executive',
+    track: 'Executive Committee · Student Coordination',
+    department: 'OUCE',
+    bio: 'Coordinates workshop outreach, student teams, and campus club activities at OUCE.',
+    photoUrl: '/media/members/mohammed-fahad-khan.jpg',
     github: '',
     linkedin: '',
     order: 9,
@@ -531,7 +529,7 @@ export const SEED_EXECUTIVE_PROFILES = [
     userId: 'treasurer@ouce',
     name: 'Chinthala Raghuveera',
     role: 'Treasurer',
-    photoUrl: '',
+    photoUrl: '/media/members/chinthala-raghuveera.jpg',
   },
   {
     userId: 'faculty@ouce',
