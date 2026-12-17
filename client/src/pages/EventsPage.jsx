@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, DEFAULT_SITE_SETTINGS, getSiteSettingsCached } from '../lib/api';
 import './EventsPage.css';
-
-// Replace with your live Google Form URL(s) when ready
-const DEFAULT_GOOGLE_FORM_URL = '';
 
 const CATEGORY_FILTERS = [
   'All',
@@ -75,6 +72,7 @@ export default function EventsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
 
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [stickyNotes, setStickyNotes] = useState(() => {
@@ -90,11 +88,12 @@ export default function EventsPage() {
 
   useEffect(() => {
     let active = true;
-    apiRequest('/events')
-      .then((data) => {
+    Promise.all([apiRequest('/events'), getSiteSettingsCached()])
+      .then(([data, settingsData]) => {
         if (active) {
           const list = data.events || [];
           setEvents(list);
+          setSiteSettings(settingsData);
           if (list.length > 0 && list[0].monthKey) {
             setSelectedMonthKey(list[0].monthKey);
           }
@@ -160,7 +159,7 @@ export default function EventsPage() {
     .filter(Boolean);
 
   const handleRegisterClick = (ev) => {
-    const formUrl = ev?.registrationUrl || DEFAULT_GOOGLE_FORM_URL;
+    const formUrl = ev?.registrationUrl || siteSettings.defaultRegistrationFormUrl || '';
     if (formUrl) {
       window.open(formUrl, '_blank', 'noopener,noreferrer');
       return;
@@ -741,8 +740,11 @@ export default function EventsPage() {
             <div className="status-banner status-banner--success">
               <strong>Google Form Registration Coming Soon:</strong> The Google Form link for this
               event will be updated shortly. For inquiries, contact{' '}
-              <a href="mailto:oucecipher@osmania.ac.in" style={{ textDecoration: 'underline' }}>
-                oucecipher@osmania.ac.in
+              <a
+                href={`mailto:${siteSettings.contactEmail}`}
+                style={{ textDecoration: 'underline' }}
+              >
+                {siteSettings.contactEmail}
               </a>
               .
             </div>

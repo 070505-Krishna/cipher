@@ -13,14 +13,46 @@ const CLIENT_DIST_PATH = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '*';
+const RAW_CLIENT_ORIGIN = (process.env.CLIENT_ORIGIN || '*').trim();
+const ALLOWED_ORIGINS =
+  RAW_CLIENT_ORIGIN === '*'
+    ? null
+    : RAW_CLIENT_ORIGIN.split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
 
-app.use(cors({ origin: CLIENT_ORIGIN === '*' ? true : CLIENT_ORIGIN }));
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// HTTP Security Headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || !ALLOWED_ORIGINS || ALLOWED_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(Object.assign(new Error('Origin not allowed by CORS'), { statusCode: 403 }));
+    },
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  })
+);
+
 app.use(express.json({ limit: '6mb' }));
 
 app.use('/api', portalRoutes);
 
-// Serve built React frontend in production / unified launch deployments
+// Serve built React frontend in production / unified server deployments
 if (fs.existsSync(CLIENT_DIST_PATH)) {
   app.use(express.static(CLIENT_DIST_PATH));
   app.get('*', (_req, res) => {
@@ -30,8 +62,11 @@ if (fs.existsSync(CLIENT_DIST_PATH)) {
 
 app.use((err, _req, res, _next) => {
   console.error('[cipher-server] error:', err);
-  res.status(err.statusCode || 500).json({
-    error: err.message || 'Internal server error',
+  const status = err.statusCode || 500;
+  res.status(status).json({
+    error: status >= 500 && process.env.NODE_ENV === 'production'
+      ? 'Internal server error'
+      : err.message || 'Internal server error',
   });
 });
 

@@ -1,13 +1,20 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { DEFAULT_SITE_SETTINGS, getSiteSettingsCached } from '../../lib/api';
 import './Footer.css';
 
-const SOCIAL_LINKS = {
-  email: 'oucecipher@osmania.ac.in',
-  instagram: '', // Add Instagram profile URL later
-  linkedin: '', // Add LinkedIn profile URL later
-};
-
 export default function Footer() {
+  const [settings, setSettings] = useState(DEFAULT_SITE_SETTINGS);
+
+  useEffect(() => {
+    let active = true;
+    getSiteSettingsCached().then((data) => {
+      if (active) setSettings(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <footer className="site-footer">
       <div className="container site-footer__grid">
@@ -44,6 +51,7 @@ export default function Footer() {
             <li><Link to="/about">About &amp; Tracks</Link></li>
             <li><Link to="/events">Events &amp; Calendar</Link></li>
             <li><Link to="/ctf">CTFs</Link></li>
+            <li><Link to="/blog">Blog &amp; Reports</Link></li>
             <li><Link to="/gallery">Gallery</Link></li>
           </ul>
         </div>
@@ -67,15 +75,15 @@ export default function Footer() {
             Hyderabad, Telangana
           </p>
           <a
-            href={`mailto:${SOCIAL_LINKS.email}`}
+            href={`mailto:${settings.contactEmail}`}
             className="site-footer__contact-link"
           >
-            {SOCIAL_LINKS.email}
+            {settings.contactEmail}
           </a>
           <div className="site-footer__socials">
-            {SOCIAL_LINKS.instagram ? (
+            {settings.instagramUrl ? (
               <a
-                href={SOCIAL_LINKS.instagram}
+                href={settings.instagramUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="site-footer__social-chip"
@@ -90,9 +98,9 @@ export default function Footer() {
                 Instagram · Soon
               </span>
             )}
-            {SOCIAL_LINKS.linkedin ? (
+            {settings.linkedinUrl ? (
               <a
-                href={SOCIAL_LINKS.linkedin}
+                href={settings.linkedinUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="site-footer__social-chip"

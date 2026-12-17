@@ -13,3 +13,21 @@ export async function apiRequest(path, options = {}) {
   }
   return data;
 }
+
+export const DEFAULT_SITE_SETTINGS = {
+  contactEmail: 'oucecipher@osmania.ac.in',
+  instagramUrl: '',
+  linkedinUrl: '',
+  defaultRegistrationFormUrl: '',
+};
+
+let settingsPromise = null;
+
+export function getSiteSettingsCached(forceRefresh = false) {
+  if (!settingsPromise || forceRefresh) {
+    settingsPromise = apiRequest('/settings')
+      .then((res) => ({ ...DEFAULT_SITE_SETTINGS, ...(res.settings || {}) }))
+      .catch(() => ({ ...DEFAULT_SITE_SETTINGS }));
+  }
+  return settingsPromise;
+}

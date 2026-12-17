@@ -20,9 +20,12 @@ import {
   deleteGalleryItem,
   deleteTeamMember,
   findMemberByEmail,
+  getActiveExecutive,
   getAllCtfChallenges,
   getAnnouncements,
   getAuditLogs,
+  getBlogPostBySlug,
+  getBlogPosts,
   getEvents,
   getGalleryItems,
   getLeaderboard,
@@ -31,21 +34,58 @@ import {
   getPublicCtfChallenges,
   getRegistrations,
   getResources,
+  getSiteSettings,
   getTeamMembers,
   isDbConnected,
   listExecutiveAccounts,
   recordAuditEntry,
   toggleRegistrationCheckin,
+  updateBlogPost,
   updateCtfChallenge,
   updateEventBySlug,
   updateExecutiveAccount,
   updateMemberApplicationStatus,
   updateMemberProfile,
+  updateSiteSettings,
   updateTeamMember,
   verifyCtfFlag,
+  createBlogPost,
+  deleteBlogPost,
 } from '../services/dataStore.js';
 
 const router = Router();
+
+function createRateLimiter({ windowMs, max, message }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= max) {
+      return res.status(429).json({ error: message });
+    }
+    recent.push(now);
+    hits.set(ip, recent);
+    if (hits.size > 5000) {
+      for (const [k, v] of hits.entries()) {
+        if (v.every((ts) => now - ts >= windowMs)) hits.delete(k);
+      }
+    }
+    return next();
+  };
+}
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many sign-in attempts. Please wait 15 minutes and try again.',
+});
+
+const publicWriteRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  message: 'Too many requests from this IP. Please slow down and try again shortly.',
+});
 
 function getBearerToken(req) {
   const auth = req.headers.authorization || '';
@@ -53,7 +93,7 @@ function getBearerToken(req) {
   return '';
 }
 
-function requireCommitteeAuth(req, res, next) {
+async function requireCommitteeAuth(req, res, next) {
   const token = getBearerToken(req);
   const claims = verifyAuthToken(token);
   if (!claims || claims.scope !== 'executive') {
@@ -61,12 +101,13 @@ function requireCommitteeAuth(req, res, next) {
       error: 'Executive sign-in required. Please log in with your Executive ID and password.',
     });
   }
-  req.officer = {
-    userId: claims.userId,
-    name: claims.name,
-    role: claims.role,
-    photoUrl: claims.photoUrl || '',
-  };
+  const activeOfficer = await getActiveExecutive(claims.userId);
+  if (!activeOfficer) {
+    return res.status(401).json({
+      error: 'This Executive account is inactive or no longer authorized.',
+    });
+  }
+  req.officer = activeOfficer;
   return next();
 }
 
@@ -93,10 +134,11 @@ router.get('/health', (_req, res) => {
 
 router.get('/portal/overview', async (_req, res, next) => {
   try {
-    const [events, announcements, challenges] = await Promise.all([
+    const [events, announcements, challenges, siteSettings] = await Promise.all([
       getEvents({ status: 'upcoming' }),
       getAnnouncements(),
       getPublicCtfChallenges(),
+      getSiteSettings(),
     ]);
 
     res.json({
@@ -115,9 +157,38 @@ router.get('/portal/overview', async (_req, res, next) => {
       featuredEvents: events.slice(0, 3),
       announcements: announcements.slice(0, 3),
       patronage: getPatronage(),
+      siteSettings,
     });
   } catch (error) {
     next(error);
+  }
+});
+
+router.get('/settings', async (_req, res, next) => {
+  try {
+    const settings = await getSiteSettings();
+    res.json({ settings });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/blogs', async (req, res, next) => {
+  try {
+    const posts = await getBlogPosts({ category: req.query.category, includeDrafts: false });
+    res.json({ posts });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/blogs/:slug', async (req, res, next) => {
+  try {
+    const post = await getBlogPostBySlug(req.params.slug, false);
+    if (!post) return res.status(404).json({ error: 'Blog post not found.' });
+    return res.json({ post });
+  } catch (error) {
+    return next(error);
   }
 });
 
@@ -131,7 +202,7 @@ router.get('/events', async (req, res, next) => {
   }
 });
 
-router.post('/registrations', async (req, res, next) => {
+router.post('/registrations', publicWriteRateLimiter, async (req, res, next) => {
   try {
     const {
       eventSlug,
@@ -222,7 +293,7 @@ router.get('/ctf', async (_req, res, next) => {
   }
 });
 
-router.post('/ctf/verify', async (req, res, next) => {
+router.post('/ctf/verify', publicWriteRateLimiter, async (req, res, next) => {
   try {
     const { challengeId, flag } = req.body || {};
     if (!challengeId || !flag) {
@@ -240,7 +311,7 @@ router.post('/ctf/verify', async (req, res, next) => {
 
 /* ---------------- Member Application & Member Auth ---------------- */
 
-router.post('/members/apply', async (req, res, next) => {
+router.post('/members/apply', publicWriteRateLimiter, async (req, res, next) => {
   try {
     const {
       fullName,
@@ -300,7 +371,7 @@ router.post('/members/apply', async (req, res, next) => {
   }
 });
 
-router.post('/member/login', async (req, res, next) => {
+router.post('/member/login', loginRateLimiter, async (req, res, next) => {
   try {
     const identifier = req.body?.identifier || req.body?.email || req.body?.rollNumber;
     const secret = req.body?.password || req.body?.rollNumber;
@@ -357,7 +428,7 @@ router.delete('/member/registrations/:eventSlug', requireMemberAuth, async (req,
 
 /* ---------------- Executive Portal Auth & Management ---------------- */
 
-router.post('/committee/login', async (req, res, next) => {
+router.post('/committee/login', loginRateLimiter, async (req, res, next) => {
   try {
     const { userId, password } = req.body || {};
     const officer = await authenticateExecutive(userId, password);
@@ -629,7 +700,64 @@ router.delete('/committee/gallery/:id', requireCommitteeAuth, async (req, res, n
   }
 });
 
-router.post('/contact', async (req, res, next) => {
+router.patch('/committee/settings', requireCommitteeAuth, async (req, res, next) => {
+  try {
+    const settings = await updateSiteSettings(req.body || {});
+    recordAuditEntry(req.officer, 'Updated site settings & links', settings.contactEmail);
+    return res.json({ settings, message: 'Site contact & social links updated.' });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    return next(error);
+  }
+});
+
+router.get('/committee/blogs', requireCommitteeAuth, async (_req, res, next) => {
+  try {
+    const posts = await getBlogPosts({ includeDrafts: true });
+    return res.json({ posts });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/committee/blogs', requireCommitteeAuth, async (req, res, next) => {
+  try {
+    const post = await createBlogPost({
+      ...req.body,
+      authorName: req.body?.authorName || req.officer.name,
+      authorRole: req.body?.authorRole || req.officer.role,
+    });
+    recordAuditEntry(req.officer, 'Published blog post', post.title);
+    return res.status(201).json({ post, message: 'Blog post published.' });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    return next(error);
+  }
+});
+
+router.patch('/committee/blogs/:slug', requireCommitteeAuth, async (req, res, next) => {
+  try {
+    const post = await updateBlogPost(req.params.slug, req.body || {});
+    recordAuditEntry(req.officer, 'Updated blog post', post.title);
+    return res.json({ post, message: 'Blog post updated.' });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    return next(error);
+  }
+});
+
+router.delete('/committee/blogs/:slug', requireCommitteeAuth, async (req, res, next) => {
+  try {
+    const removed = await deleteBlogPost(req.params.slug);
+    recordAuditEntry(req.officer, 'Deleted blog post', removed.title);
+    return res.json({ post: removed, message: 'Blog post deleted.' });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    return next(error);
+  }
+});
+
+router.post('/contact', publicWriteRateLimiter, async (req, res, next) => {
   try {
     const { name, email, subject, message } = req.body || {};
     if (!name || !email || !subject || !message) {

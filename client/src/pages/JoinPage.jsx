@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { apiRequest } from '../lib/api';
+import { useEffect, useState } from 'react';
+import { apiRequest, DEFAULT_SITE_SETTINGS, getSiteSettingsCached } from '../lib/api';
 import './JoinPage.css';
 
 const INITIAL_APPLICATION = {
@@ -31,6 +31,17 @@ export default function JoinPage() {
   const [contactForm, setContactForm] = useState(INITIAL_CONTACT);
   const [contactStatus, setContactStatus] = useState({ type: '', text: '' });
   const [contactBusy, setContactBusy] = useState(false);
+  const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
+
+  useEffect(() => {
+    let active = true;
+    getSiteSettingsCached().then((data) => {
+      if (active) setSiteSettings(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleApplicationSubmit = async (e) => {
     e.preventDefault();
@@ -322,17 +333,42 @@ export default function JoinPage() {
               </p>
               <p className="card__text" style={{ marginTop: '0.65rem' }}>
                 <strong>Email:</strong>{' '}
-                <a href="mailto:oucecipher@osmania.ac.in" style={{ textDecoration: 'underline' }}>
-                  oucecipher@osmania.ac.in
+                <a
+                  href={`mailto:${siteSettings.contactEmail}`}
+                  style={{ textDecoration: 'underline' }}
+                >
+                  {siteSettings.contactEmail}
                 </a>
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
-                <span className="tag-pill" title="Instagram link coming soon">
-                  Instagram · Coming Soon
-                </span>
-                <span className="tag-pill" title="LinkedIn link coming soon">
-                  LinkedIn · Coming Soon
-                </span>
+                {siteSettings.instagramUrl ? (
+                  <a
+                    href={siteSettings.instagramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="tag-pill tag-pill--crimson"
+                  >
+                    Instagram ↗
+                  </a>
+                ) : (
+                  <span className="tag-pill" title="Instagram link coming soon">
+                    Instagram · Coming Soon
+                  </span>
+                )}
+                {siteSettings.linkedinUrl ? (
+                  <a
+                    href={siteSettings.linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="tag-pill tag-pill--crimson"
+                  >
+                    LinkedIn ↗
+                  </a>
+                ) : (
+                  <span className="tag-pill" title="LinkedIn link coming soon">
+                    LinkedIn · Coming Soon
+                  </span>
+                )}
               </div>
             </div>
           </div>

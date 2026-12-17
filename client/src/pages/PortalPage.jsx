@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest } from '../lib/api';
+import { apiRequest, DEFAULT_SITE_SETTINGS, getSiteSettingsCached } from '../lib/api';
 import './PortalPage.css';
 
-const MEMBER_TOKEN_KEY = 'cipher_member_token_v2';
 const COMMITTEE_TOKEN_KEY = 'cipher_committee_token_v2';
 
 const OFFICER_ROLES = [
@@ -44,11 +43,11 @@ const EMPTY_NEW_EVENT = {
   dateLabel: 'February 2027',
   timeLabel: '2:00 PM – 5:00 PM IST',
   venue: 'AV Lab, Main Building, OUCE',
+  registrationUrl: '',
   summary: '',
   activitiesText: '',
   membershipScope: 'open',
   audienceScope: 'all_colleges',
-  seatsTotal: 100,
   collectFields: [
     { key: 'phone', label: 'Phone / WhatsApp Number', type: 'tel', required: true, enabled: true, options: [] },
     { key: 'github', label: 'GitHub / Handle', type: 'text', required: false, enabled: true, options: [] },
@@ -66,34 +65,31 @@ function toEditableEvent(ev) {
     dateLabel: ev.dateLabel || '',
     timeLabel: ev.timeLabel || '',
     venue: ev.venue || '',
+    registrationUrl: ev.registrationUrl || '',
     summary: ev.summary || '',
     activitiesText: (ev.activities || []).join('\n'),
     membershipScope: ev.membershipScope || 'open',
     audienceScope: ev.audienceScope || 'all_colleges',
-    seatsTotal: ev.seatsTotal || 100,
     collectFields: structuredClone(ev.collectFields || []),
   };
 }
 
+const BLOG_CATEGORIES = ['Event Report', 'Technical Writeup', 'Research', 'Club Update'];
+
+const EMPTY_BLOG_POST = {
+  title: '',
+  category: 'Event Report',
+  dateLabel: '',
+  coverImage: '',
+  summary: '',
+  content: '',
+  tagsText: '',
+  published: true,
+  featured: false,
+};
+
 export default function PortalPage() {
-  const [portalMode, setPortalMode] = useState('committee');
-
-  // Member Portal state
-  const [memberCreds, setMemberCreds] = useState({ identifier: '', password: '' });
-  const [memberToken, setMemberToken] = useState('');
-  const [memberSession, setMemberSession] = useState(null);
-  const [memberErr, setMemberErr] = useState('');
-  const [memberMsg, setMemberMsg] = useState({ type: '', text: '' });
-  const [memberBusy, setMemberBusy] = useState(false);
-  const [profileDraft, setProfileDraft] = useState({
-    phone: '',
-    githubOrHandle: '',
-    preferredTrack: 'Web & API Exploitation',
-    experienceLevel: 'Beginner',
-    newPassword: '',
-  });
-
-  // Committee Portal state
+  // Executive Admin state
   const [committeeAuth, setCommitteeAuth] = useState({ userId: '', password: '' });
   const [committeeToken, setCommitteeToken] = useState('');
   const [officer, setOfficer] = useState(null);
@@ -168,6 +164,12 @@ export default function PortalPage() {
   });
   const [accountMsg, setAccountMsg] = useState({ type: '', text: '' });
   const [communityMsg, setCommunityMsg] = useState('');
+  const [blogPosts, setBlogPosts] = useState([]);
+  const [blogDraft, setBlogDraft] = useState(EMPTY_BLOG_POST);
+  const [editingBlogSlug, setEditingBlogSlug] = useState('');
+  const [blogMsg, setBlogMsg] = useState({ type: '', text: '' });
+  const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
+  const [settingsMsg, setSettingsMsg] = useState({ type: '', text: '' });
 
   const refreshEvents = useCallback(async () => {
     const d = await apiRequest('/events');
@@ -185,7 +187,7 @@ export default function PortalPage() {
 
   const loadCommitteeData = useCallback(async (tokenVal) => {
     const headers = { Authorization: `Bearer ${tokenVal}` };
-    const [meRes, regsRes, appsRes, teamRes, annRes, galRes, ctfRes, accRes] =
+    const [meRes, regsRes, appsRes, teamRes, annRes, galRes, ctfRes, accRes, blogRes, settingsRes] =
       await Promise.all([
         apiRequest('/committee/me', { headers }),
         apiRequest('/committee/registrations', { headers }),
@@ -195,6 +197,8 @@ export default function PortalPage() {
         apiRequest('/gallery'),
         apiRequest('/committee/ctf', { headers }),
         apiRequest('/committee/accounts', { headers }),
+        apiRequest('/committee/blogs', { headers }),
+        apiRequest('/settings'),
       ]);
     setOfficer(meRes.officer);
     setRegistrations(regsRes.registrations || []);
@@ -205,30 +209,13 @@ export default function PortalPage() {
     setCtfChallenges(ctfRes.challenges || []);
     setExecAccounts(accRes.accounts || []);
     setAuditLog(accRes.auditLog || []);
+    setBlogPosts(blogRes.posts || []);
+    setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...(settingsRes.settings || {}) });
   }, []);
 
-  // Restore saved Bearer sessions
+  // Restore saved Executive Bearer session
   useEffect(() => {
     try {
-      const savedMemberToken = sessionStorage.getItem(MEMBER_TOKEN_KEY);
-      if (savedMemberToken) {
-        apiRequest('/member/me', {
-          headers: { Authorization: `Bearer ${savedMemberToken}` },
-        })
-          .then((data) => {
-            setMemberToken(savedMemberToken);
-            setMemberSession(data);
-            setProfileDraft({
-              phone: data.member.phone || '',
-              githubOrHandle: data.member.githubOrHandle || '',
-              preferredTrack: data.member.preferredTrack || SECURITY_TRACKS[0],
-              experienceLevel: data.member.experienceLevel || 'Beginner',
-              newPassword: '',
-            });
-          })
-          .catch(() => sessionStorage.removeItem(MEMBER_TOKEN_KEY));
-      }
-
       const savedCommitteeToken = sessionStorage.getItem(COMMITTEE_TOKEN_KEY);
       if (savedCommitteeToken) {
         setCommitteeToken(savedCommitteeToken);
@@ -246,121 +233,6 @@ export default function PortalPage() {
   const committeeHeaders = () => ({
     Authorization: `Bearer ${committeeToken}`,
   });
-
-  const memberHeaders = () => ({
-    Authorization: `Bearer ${memberToken}`,
-  });
-
-  const handleMemberLogin = async (e) => {
-    e.preventDefault();
-    setMemberBusy(true);
-    setMemberErr('');
-    setMemberMsg({ type: '', text: '' });
-    try {
-      const data = await apiRequest('/member/login', {
-        method: 'POST',
-        body: JSON.stringify(memberCreds),
-      });
-      setMemberToken(data.token);
-      setMemberSession({ member: data.member, registrations: data.registrations });
-      setProfileDraft({
-        phone: data.member.phone || '',
-        githubOrHandle: data.member.githubOrHandle || '',
-        preferredTrack: data.member.preferredTrack || SECURITY_TRACKS[0],
-        experienceLevel: data.member.experienceLevel || 'Beginner',
-        newPassword: '',
-      });
-      sessionStorage.setItem(MEMBER_TOKEN_KEY, data.token);
-    } catch (err) {
-      setMemberErr(err.message);
-    } finally {
-      setMemberBusy(false);
-    }
-  };
-
-  const handleMemberLogout = () => {
-    setMemberSession(null);
-    setMemberToken('');
-    sessionStorage.removeItem(MEMBER_TOKEN_KEY);
-  };
-
-  const handleSaveMemberProfile = async (e) => {
-    e.preventDefault();
-    if (!memberSession?.member) return;
-    setMemberMsg({ type: '', text: '' });
-    try {
-      const payload = {
-        phone: profileDraft.phone,
-        githubOrHandle: profileDraft.githubOrHandle,
-        preferredTrack: profileDraft.preferredTrack,
-        experienceLevel: profileDraft.experienceLevel,
-      };
-      if (profileDraft.newPassword.trim()) {
-        payload.newPassword = profileDraft.newPassword.trim();
-      }
-      const res = await apiRequest('/member/profile', {
-        method: 'PATCH',
-        headers: memberHeaders(),
-        body: JSON.stringify(payload),
-      });
-      setMemberSession((prev) => ({ ...prev, member: res.member }));
-      setProfileDraft((prev) => ({ ...prev, newPassword: '' }));
-      setMemberMsg({ type: 'success', text: res.message });
-    } catch (err) {
-      setMemberMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleMemberQuickRsvp = async (ev) => {
-    if (!memberSession?.member) return;
-    setMemberMsg({ type: '', text: '' });
-    const m = memberSession.member;
-    try {
-      const res = await apiRequest('/registrations', {
-        method: 'POST',
-        body: JSON.stringify({
-          eventSlug: ev.slug,
-          fullName: m.fullName,
-          institutionType: 'uceou',
-          rollNumber: m.rollNumber,
-          email: m.email,
-          branch: m.branch,
-          yearOfStudy: m.yearOfStudy,
-          customResponses: {
-            phone: m.phone || '',
-            github: m.githubOrHandle || '',
-          },
-        }),
-      });
-      setMemberSession((prev) => ({
-        ...prev,
-        registrations: [res.registration, ...prev.registrations],
-      }));
-      await refreshEvents();
-      setMemberMsg({ type: 'success', text: `RSVP confirmed for ${ev.title}.` });
-    } catch (err) {
-      setMemberMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleCancelMemberRsvp = async (eventSlug) => {
-    if (!memberSession?.member) return;
-    setMemberMsg({ type: '', text: '' });
-    try {
-      await apiRequest(`/member/registrations/${eventSlug}`, {
-        method: 'DELETE',
-        headers: memberHeaders(),
-      });
-      setMemberSession((prev) => ({
-        ...prev,
-        registrations: prev.registrations.filter((r) => r.eventSlug !== eventSlug),
-      }));
-      await refreshEvents();
-      setMemberMsg({ type: 'success', text: 'Event registration cancelled.' });
-    } catch (err) {
-      setMemberMsg({ type: 'error', text: err.message });
-    }
-  };
 
   const handleCommitteeLogin = async (e) => {
     e.preventDefault();
@@ -468,7 +340,7 @@ export default function PortalPage() {
         .filter(Boolean),
       membershipScope: eventDraft.membershipScope,
       audienceScope: eventDraft.audienceScope,
-      seatsTotal: Number(eventDraft.seatsTotal),
+      registrationUrl: eventDraft.registrationUrl,
       collectFields: eventDraft.collectFields,
     };
 
@@ -499,9 +371,30 @@ export default function PortalPage() {
         setEventDraft(toEditableEvent(res.event));
         setEventSaveMsg({
           type: 'success',
-          text: 'Event updated! Pinned date, eligibility, strength, and registration fields are live.',
+          text: 'Event updated and synced to the live Events page.',
         });
       }
+    } catch (err) {
+      setEventSaveMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleToggleEventDone = async (ev) => {
+    const nextStatus = ev.status === 'past' ? 'upcoming' : 'past';
+    try {
+      const res = await apiRequest(`/committee/events/${ev.slug}`, {
+        method: 'PATCH',
+        headers: committeeHeaders(),
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setEvents((prev) => prev.map((item) => (item.slug === ev.slug ? res.event : item)));
+      if (editingSlug === ev.slug) {
+        setEventDraft(toEditableEvent(res.event));
+      }
+      setEventSaveMsg({
+        type: 'success',
+        text: `Marked "${ev.title}" as ${nextStatus === 'past' ? 'Done / Past' : 'Upcoming'}.`,
+      });
     } catch (err) {
       setEventSaveMsg({ type: 'error', text: err.message });
     }
@@ -849,9 +742,97 @@ export default function PortalPage() {
     URL.revokeObjectURL(url);
   };
 
-  const registeredEventSlugs = new Set(
-    (memberSession?.registrations || []).map((r) => r.eventSlug)
-  );
+  const handleSaveBlogPost = async (e) => {
+    e.preventDefault();
+    setBlogMsg({ type: '', text: '' });
+    const payload = {
+      title: blogDraft.title,
+      category: blogDraft.category,
+      dateLabel: blogDraft.dateLabel,
+      coverImage: blogDraft.coverImage,
+      summary: blogDraft.summary,
+      content: blogDraft.content,
+      tags: blogDraft.tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      published: blogDraft.published,
+      featured: blogDraft.featured,
+    };
+
+    try {
+      if (editingBlogSlug) {
+        const res = await apiRequest(`/committee/blogs/${editingBlogSlug}`, {
+          method: 'PATCH',
+          headers: committeeHeaders(),
+          body: JSON.stringify(payload),
+        });
+        setBlogPosts((prev) => prev.map((b) => (b.slug === editingBlogSlug ? res.post : b)));
+        setBlogMsg({ type: 'success', text: res.message });
+      } else {
+        const res = await apiRequest('/committee/blogs', {
+          method: 'POST',
+          headers: committeeHeaders(),
+          body: JSON.stringify(payload),
+        });
+        setBlogPosts((prev) => [res.post, ...prev]);
+        setBlogMsg({ type: 'success', text: res.message });
+      }
+      setEditingBlogSlug('');
+      setBlogDraft(EMPTY_BLOG_POST);
+    } catch (err) {
+      setBlogMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleBlogCoverFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setBlogMsg({ type: 'error', text: 'Please choose an image under 2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBlogDraft((prev) => ({ ...prev, coverImage: String(reader.result || '') }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDeleteBlogPost = async (slug) => {
+    setBlogMsg({ type: '', text: '' });
+    try {
+      await apiRequest(`/committee/blogs/${slug}`, {
+        method: 'DELETE',
+        headers: committeeHeaders(),
+      });
+      setBlogPosts((prev) => prev.filter((b) => b.slug !== slug));
+      if (editingBlogSlug === slug) {
+        setEditingBlogSlug('');
+        setBlogDraft(EMPTY_BLOG_POST);
+      }
+      setBlogMsg({ type: 'success', text: 'Blog post deleted.' });
+    } catch (err) {
+      setBlogMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleSaveSiteSettings = async (e) => {
+    e.preventDefault();
+    setSettingsMsg({ type: '', text: '' });
+    try {
+      const res = await apiRequest('/committee/settings', {
+        method: 'PATCH',
+        headers: committeeHeaders(),
+        body: JSON.stringify(siteSettings),
+      });
+      setSiteSettings(res.settings);
+      getSiteSettingsCached(true);
+      setSettingsMsg({ type: 'success', text: res.message });
+    } catch (err) {
+      setSettingsMsg({ type: 'error', text: err.message });
+    }
+  };
 
   return (
     <main className="page-shell">
@@ -860,288 +841,23 @@ export default function PortalPage() {
           <div>
             <div className="eyebrow">
               <span className="eyebrow__dot" aria-hidden="true" />
-              CIPHER CLUB PORTALS · OUCE
+              CIPHER ADMIN · OUCE
             </div>
             <h1 className="page-title">
-              EXECUTIVE &amp;{' '}
-              <span className="page-title__accent">MEMBER PORTALS.</span>
+              EXECUTIVE{' '}
+              <span className="page-title__accent">CONTROL CENTER.</span>
             </h1>
             <p className="page-lead">
-              Authenticated ID &amp; password portals for club executives and members to manage
-              events, calendar pins, CTF challenges, gallery uploads, attendance check-ins, and
-              applications.
+              Private operations console for club executives to manage events, Google Form links,
+              blog &amp; event reports, gallery uploads, CTF challenges, and social links.
             </p>
-          </div>
-
-          <div className="view-switch" role="tablist" aria-label="Switch portal">
-            <button
-              type="button"
-              className={`view-switch__btn ${
-                portalMode === 'committee' ? 'view-switch__btn--active' : ''
-              }`}
-              onClick={() => setPortalMode('committee')}
-            >
-              Executive Portal
-            </button>
-            <button
-              type="button"
-              className={`view-switch__btn ${
-                portalMode === 'member' ? 'view-switch__btn--active' : ''
-              }`}
-              onClick={() => setPortalMode('member')}
-            >
-              Member Portal
-            </button>
           </div>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          {portalMode === 'member' ? (
-            !memberSession ? (
-              <div className="portal-auth-grid">
-                <div className="card card--accent-top">
-                  <span className="card__mono-tag">MEMBER SIGN IN</span>
-                  <h2 className="portal-card-title">Member Portal Login</h2>
-                  <p className="card__text portal-auth-sub">
-                    Applied via <Link to="/join">Join Club</Link>? Sign in using your registered
-                    Email (or Roll Number) and your portal password.
-                  </p>
-
-                  {memberErr && (
-                    <div className="status-banner status-banner--error">{memberErr}</div>
-                  )}
-
-                  <form className="portal-form" onSubmit={handleMemberLogin}>
-                    <label className="form-field">
-                      <span>Email or Roll Number *</span>
-                      <input
-                        type="text"
-                        required
-                        value={memberCreds.identifier}
-                        onChange={(e) =>
-                          setMemberCreds({ ...memberCreds, identifier: e.target.value })
-                        }
-                        placeholder="you@example.com or Roll No."
-                      />
-                    </label>
-                    <label className="form-field">
-                      <span>Password *</span>
-                      <input
-                        type="password"
-                        required
-                        value={memberCreds.password}
-                        onChange={(e) =>
-                          setMemberCreds({ ...memberCreds, password: e.target.value })
-                        }
-                        placeholder="Enter your password"
-                      />
-                    </label>
-                    <div className="portal-auth-actions">
-                      <button type="submit" className="btn btn--primary" disabled={memberBusy}>
-                        {memberBusy ? 'Signing In…' : 'Sign In to Member Portal'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                <div className="card">
-                  <span className="card__mono-tag">NEW TO CIPHER CLUB?</span>
-                  <h2 className="portal-card-title">Join OUCE Cyber Wings</h2>
-                  <p className="card__text">
-                    Create your membership account on the Join page with your Roll Number,
-                    preferred security track, and portal password to unlock Club-Only labs and
-                    one-click event RSVPs.
-                  </p>
-                  <div className="portal-auth-actions">
-                    <Link to="/join" className="btn btn--dark">
-                      Create Membership Account →
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="portal-dashboard">
-                <div className="card portal-welcome-bar">
-                  <div>
-                    <span className="tag-pill tag-pill--crimson">
-                      MEMBERSHIP: {memberSession.member.status.toUpperCase()}
-                    </span>
-                    <h2 className="portal-card-title">
-                      Welcome, {memberSession.member.fullName}
-                    </h2>
-                    <p className="card__text">
-                      {memberSession.member.rollNumber} · {memberSession.member.branch} (
-                      {memberSession.member.yearOfStudy}) · Wing:{' '}
-                      <strong>{memberSession.member.preferredTrack}</strong>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn--ghost"
-                    onClick={handleMemberLogout}
-                  >
-                    Sign Out
-                  </button>
-                </div>
-
-                {memberMsg.text && (
-                  <div className={`status-banner status-banner--${memberMsg.type}`}>
-                    {memberMsg.text}
-                  </div>
-                )}
-
-                <div className="portal-two-col">
-                  <div className="card">
-                    <span className="card__mono-tag">MY EVENT REGISTRATIONS</span>
-                    <h3 className="portal-sub-title">
-                      Registered Sessions ({memberSession.registrations.length})
-                    </h3>
-                    {memberSession.registrations.length === 0 ? (
-                      <p className="card__text">
-                        You haven&apos;t registered for any events yet. Use Quick RSVP below or
-                        visit <Link to="/events" className="portal-link">Events Calendar</Link>.
-                      </p>
-                    ) : (
-                      <div className="portal-list">
-                        {memberSession.registrations.map((reg) => (
-                          <div key={reg._id} className="portal-list-item">
-                            <div>
-                              <strong>{reg.eventTitle}</strong>
-                              <div className="portal-mini-meta">
-                                {reg.collegeName} · {reg.branch}{' '}
-                                {reg.checkedIn ? '· Checked In' : ''}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              className="remove-field-btn"
-                              onClick={() => handleCancelMemberRsvp(reg.eventSlug)}
-                            >
-                              Cancel RSVP
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <form className="card" onSubmit={handleSaveMemberProfile}>
-                    <span className="card__mono-tag">MEMBER PROFILE &amp; SECURITY</span>
-                    <h3 className="portal-sub-title">Update Wing, Contact &amp; Password</h3>
-                    <div className="portal-form">
-                      <label className="form-field">
-                        <span>Preferred Security Wing</span>
-                        <select
-                          value={profileDraft.preferredTrack}
-                          onChange={(e) =>
-                            setProfileDraft({ ...profileDraft, preferredTrack: e.target.value })
-                          }
-                        >
-                          {SECURITY_TRACKS.map((tr) => (
-                            <option key={tr} value={tr}>
-                              {tr}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="portal-two-col">
-                        <label className="form-field">
-                          <span>Phone / WhatsApp</span>
-                          <input
-                            type="tel"
-                            value={profileDraft.phone}
-                            onChange={(e) =>
-                              setProfileDraft({ ...profileDraft, phone: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label className="form-field">
-                          <span>Experience Level</span>
-                          <select
-                            value={profileDraft.experienceLevel}
-                            onChange={(e) =>
-                              setProfileDraft({
-                                ...profileDraft,
-                                experienceLevel: e.target.value,
-                              })
-                            }
-                          >
-                            <option value="Beginner">Beginner</option>
-                            <option value="Intermediate">Intermediate</option>
-                            <option value="Competitive">Competitive</option>
-                          </select>
-                        </label>
-                      </div>
-                      <div className="portal-two-col">
-                        <label className="form-field">
-                          <span>GitHub / CTFtime Handle</span>
-                          <input
-                            type="text"
-                            value={profileDraft.githubOrHandle}
-                            onChange={(e) =>
-                              setProfileDraft({ ...profileDraft, githubOrHandle: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label className="form-field">
-                          <span>New Password (Optional)</span>
-                          <input
-                            type="password"
-                            minLength={6}
-                            value={profileDraft.newPassword}
-                            onChange={(e) =>
-                              setProfileDraft({ ...profileDraft, newPassword: e.target.value })
-                            }
-                            placeholder="Leave blank to keep current"
-                          />
-                        </label>
-                      </div>
-                      <button type="submit" className="btn btn--primary">
-                        Save Profile Changes
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                <div className="card">
-                  <span className="card__mono-tag">QUICK RSVP</span>
-                  <h3 className="portal-sub-title">Upcoming Club &amp; Campus Events</h3>
-                  <div className="portal-list">
-                    {events.map((ev) => {
-                      const alreadyIn = registeredEventSlugs.has(ev.slug);
-                      const full = ev.seatsTaken >= ev.seatsTotal;
-                      return (
-                        <div key={ev.slug} className="portal-list-item">
-                          <div>
-                            <strong>{ev.title}</strong>
-                            <div className="portal-mini-meta">
-                              {ev.scheduledDate || ev.dateLabel} · {ev.venue} ·{' '}
-                              {ev.membershipScope === 'club_only' ? 'Club Only' : 'Open'} ·{' '}
-                              {ev.seatsTaken}/{ev.seatsTotal} seats
-                            </div>
-                          </div>
-                          {alreadyIn ? (
-                            <span className="tag-pill tag-pill--crimson">Registered</span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn--dark"
-                              disabled={full}
-                              onClick={() => handleMemberQuickRsvp(ev)}
-                            >
-                              {full ? 'Full' : 'Quick RSVP'}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )
-          ) : !officer ? (
+          {!officer ? (
             <div className="portal-auth-grid">
               <div className="card card--accent-top">
                 <span className="card__mono-tag">EXECUTIVE AUTHENTICATION</span>
@@ -1258,8 +974,8 @@ export default function PortalPage() {
                   <span className="kpi-card__label">Calendar Events</span>
                 </div>
                 <div className="card kpi-card">
-                  <span className="kpi-card__val">{registrations.length}</span>
-                  <span className="kpi-card__label">Live Registrations</span>
+                  <span className="kpi-card__val">{blogPosts.length}</span>
+                  <span className="kpi-card__label">Blog &amp; Reports</span>
                 </div>
                 <div className="card kpi-card">
                   <span className="kpi-card__val">{ctfChallenges.length}</span>
@@ -1273,12 +989,13 @@ export default function PortalPage() {
 
               <div className="filter-bar" role="tablist" aria-label="Executive sections">
                 {[
-                  { id: 'events', label: 'Event & Calendar Editor' },
-                  { id: 'ctf', label: `CTFs (${ctfChallenges.length})` },
+                  { id: 'events', label: 'Events & Calendar' },
+                  { id: 'blog', label: `Blog & Reports (${blogPosts.length})` },
                   { id: 'gallery', label: `Gallery (${galleryItems.length})` },
-                  { id: 'registrations', label: `Registrations & Check-In (${registrations.length})` },
+                  { id: 'ctf', label: `CTFs (${ctfChallenges.length})` },
                   { id: 'applications', label: `Applications (${applications.length})` },
                   { id: 'community', label: 'Notices & Team' },
+                  { id: 'settings', label: 'Site & Social Links' },
                   { id: 'accounts', label: 'IDs, Passwords & Audit' },
                 ].map((tab) => (
                   <button
@@ -1321,7 +1038,8 @@ export default function PortalPage() {
                         >
                           <span className="committee-item-btn__title">{ev.title}</span>
                           <span className="committee-item-btn__meta">
-                            {ev.scheduledDate || ev.dateLabel} · {ev.seatsTaken}/{ev.seatsTotal}
+                            {ev.scheduledDate || ev.dateLabel} ·{' '}
+                            {ev.status === 'past' ? 'Done' : 'Upcoming'}
                           </span>
                         </button>
                       ))}
@@ -1343,13 +1061,28 @@ export default function PortalPage() {
                           View Calendar →
                         </Link>
                         {!isCreatingEvent && editingSlug && (
-                          <button
-                            type="button"
-                            className="remove-field-btn"
-                            onClick={() => handleDeleteEvent(editingSlug)}
-                          >
-                            Delete Event
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn--dark"
+                              onClick={() =>
+                                handleToggleEventDone({
+                                  slug: editingSlug,
+                                  title: eventDraft.title,
+                                  status: eventDraft.status,
+                                })
+                              }
+                            >
+                              {eventDraft.status === 'past' ? 'Reopen Upcoming' : 'Mark Done ✓'}
+                            </button>
+                            <button
+                              type="button"
+                              className="remove-field-btn"
+                              onClick={() => handleDeleteEvent(editingSlug)}
+                            >
+                              Delete Event
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -1460,15 +1193,14 @@ export default function PortalPage() {
                       </label>
 
                       <label className="form-field">
-                        <span>Strength (Max Seats) *</span>
+                        <span>Google Form Registration URL</span>
                         <input
-                          type="number"
-                          min="1"
-                          required
-                          value={eventDraft.seatsTotal}
+                          type="url"
+                          value={eventDraft.registrationUrl}
                           onChange={(e) =>
-                            setEventDraft({ ...eventDraft, seatsTotal: e.target.value })
+                            setEventDraft({ ...eventDraft, registrationUrl: e.target.value })
                           }
+                          placeholder="https://docs.google.com/forms/..."
                         />
                       </label>
                     </div>
@@ -2262,6 +1994,248 @@ export default function PortalPage() {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {committeeTab === 'blog' && (
+                <div className="portal-two-col">
+                  <form className="card card--accent-top" onSubmit={handleSaveBlogPost}>
+                    <span className="card__mono-tag">
+                      {editingBlogSlug ? 'EDIT BLOG POST' : 'PUBLISH NEW POST'}
+                    </span>
+                    <h3 className="portal-sub-title">
+                      {editingBlogSlug ? 'Edit Article / Event Report' : 'Write Blog / Event Report'}
+                    </h3>
+                    {blogMsg.text && (
+                      <div className={`status-banner status-banner--${blogMsg.type}`}>
+                        {blogMsg.text}
+                      </div>
+                    )}
+                    <div className="portal-form">
+                      <label className="form-field">
+                        <span>Title *</span>
+                        <input
+                          type="text"
+                          required
+                          value={blogDraft.title}
+                          onChange={(e) => setBlogDraft({ ...blogDraft, title: e.target.value })}
+                          placeholder="e.g. Cipher Club Inauguration Recap"
+                        />
+                      </label>
+                      <div className="portal-two-col">
+                        <label className="form-field">
+                          <span>Category *</span>
+                          <select
+                            value={blogDraft.category}
+                            onChange={(e) =>
+                              setBlogDraft({ ...blogDraft, category: e.target.value })
+                            }
+                          >
+                            {BLOG_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="form-field">
+                          <span>Date Label</span>
+                          <input
+                            type="text"
+                            value={blogDraft.dateLabel}
+                            onChange={(e) =>
+                              setBlogDraft({ ...blogDraft, dateLabel: e.target.value })
+                            }
+                            placeholder="e.g. 17 December 2026"
+                          />
+                        </label>
+                      </div>
+                      <div className="portal-two-col">
+                        <label className="form-field">
+                          <span>Upload Cover Image (under 2 MB)</span>
+                          <input type="file" accept="image/*" onChange={handleBlogCoverFile} />
+                        </label>
+                        <label className="form-field">
+                          <span>Or Cover Image URL</span>
+                          <input
+                            type="text"
+                            value={blogDraft.coverImage}
+                            onChange={(e) =>
+                              setBlogDraft({ ...blogDraft, coverImage: e.target.value })
+                            }
+                            placeholder="/media/inauguration-poster.jpg or https://..."
+                          />
+                        </label>
+                      </div>
+                      <label className="form-field">
+                        <span>Summary *</span>
+                        <textarea
+                          rows={2}
+                          required
+                          value={blogDraft.summary}
+                          onChange={(e) => setBlogDraft({ ...blogDraft, summary: e.target.value })}
+                          placeholder="Short summary shown on the Blog card"
+                        />
+                      </label>
+                      <label className="form-field">
+                        <span>Full Article Content * (blank line separates paragraphs)</span>
+                        <textarea
+                          rows={6}
+                          required
+                          value={blogDraft.content}
+                          onChange={(e) => setBlogDraft({ ...blogDraft, content: e.target.value })}
+                          placeholder="Write your full event report, workshop notes, or writeup..."
+                        />
+                      </label>
+                      <label className="form-field">
+                        <span>Tags (comma-separated)</span>
+                        <input
+                          type="text"
+                          value={blogDraft.tagsText}
+                          onChange={(e) => setBlogDraft({ ...blogDraft, tagsText: e.target.value })}
+                          placeholder="Inauguration, OUCE, CTF"
+                        />
+                      </label>
+                      <div className="portal-auth-actions">
+                        <button type="submit" className="btn btn--primary">
+                          {editingBlogSlug ? 'Save Article Changes' : 'Publish Blog Post'}
+                        </button>
+                        {editingBlogSlug && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost"
+                            onClick={() => {
+                              setEditingBlogSlug('');
+                              setBlogDraft(EMPTY_BLOG_POST);
+                            }}
+                          >
+                            Cancel Edit
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </form>
+
+                  <div className="card">
+                    <span className="card__mono-tag">PUBLISHED &amp; DRAFTS</span>
+                    <h3 className="portal-sub-title">Manage Blog Posts ({blogPosts.length})</h3>
+                    <div className="portal-list">
+                      {blogPosts.map((post) => (
+                        <div key={post.slug} className="portal-list-item">
+                          <div>
+                            <strong>{post.title}</strong>
+                            <div className="portal-mini-meta">
+                              {post.category} · {post.dateLabel} ·{' '}
+                              {post.published ? 'Published' : 'Draft'}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <button
+                              type="button"
+                              className="btn btn--ghost"
+                              onClick={() => {
+                                setEditingBlogSlug(post.slug);
+                                setBlogDraft({
+                                  title: post.title || '',
+                                  category: post.category || 'Event Report',
+                                  dateLabel: post.dateLabel || '',
+                                  coverImage: post.coverImage || '',
+                                  summary: post.summary || '',
+                                  content: post.content || '',
+                                  tagsText: (post.tags || []).join(', '),
+                                  published: post.published !== false,
+                                  featured: Boolean(post.featured),
+                                });
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="remove-field-btn"
+                              onClick={() => handleDeleteBlogPost(post.slug)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {committeeTab === 'settings' && (
+                <form className="card card--accent-top" onSubmit={handleSaveSiteSettings}>
+                  <span className="card__mono-tag">LIVE SITE CONFIGURATION</span>
+                  <h3 className="portal-sub-title">Contact Email, Socials &amp; Default Google Form</h3>
+                  <p className="card__text" style={{ marginBottom: '1rem' }}>
+                    Changes here update the Footer, Contact page, and Events Register buttons live
+                    without redeploying code.
+                  </p>
+                  {settingsMsg.text && (
+                    <div className={`status-banner status-banner--${settingsMsg.type}`}>
+                      {settingsMsg.text}
+                    </div>
+                  )}
+                  <div className="portal-form">
+                    <div className="portal-two-col">
+                      <label className="form-field">
+                        <span>Club Contact Email *</span>
+                        <input
+                          type="email"
+                          required
+                          value={siteSettings.contactEmail}
+                          onChange={(e) =>
+                            setSiteSettings({ ...siteSettings, contactEmail: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="form-field">
+                        <span>Default Event Registration Google Form URL</span>
+                        <input
+                          type="url"
+                          value={siteSettings.defaultRegistrationFormUrl}
+                          onChange={(e) =>
+                            setSiteSettings({
+                              ...siteSettings,
+                              defaultRegistrationFormUrl: e.target.value,
+                            })
+                          }
+                          placeholder="https://docs.google.com/forms/..."
+                        />
+                      </label>
+                    </div>
+                    <div className="portal-two-col">
+                      <label className="form-field">
+                        <span>Instagram Profile URL</span>
+                        <input
+                          type="url"
+                          value={siteSettings.instagramUrl}
+                          onChange={(e) =>
+                            setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })
+                          }
+                          placeholder="https://instagram.com/..."
+                        />
+                      </label>
+                      <label className="form-field">
+                        <span>LinkedIn Page URL</span>
+                        <input
+                          type="url"
+                          value={siteSettings.linkedinUrl}
+                          onChange={(e) =>
+                            setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })
+                          }
+                          placeholder="https://linkedin.com/company/..."
+                        />
+                      </label>
+                    </div>
+                    <div>
+                      <button type="submit" className="btn btn--primary">
+                        Save Site Settings
+                      </button>
+                    </div>
+                  </div>
+                </form>
               )}
 
               {committeeTab === 'accounts' && (

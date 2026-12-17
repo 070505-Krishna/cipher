@@ -66,12 +66,13 @@ export const SEED_EVENTS = [
     slug: 'dec-2026-cipher-club-inauguration',
     title: 'Inauguration of Cipher Club',
     category: 'Inauguration',
-    status: 'upcoming',
+    status: 'past',
     monthKey: '2026-12',
     scheduledDate: '2026-12-17',
     dateLabel: 'December 2026',
     timeLabel: '9:30 AM IST',
     venue: 'AV Lab, Main Building, OUCE',
+    registrationUrl: '',
     summary:
       'Official launch & inauguration of Cipher Club (Centre for Information Protection, Hacking & Ethical Research) at OUCE with Chief Guest Prof. Kumar Molugaram, Senior Professor & Vice-Chancellor, Osmania University.',
     activities: [
@@ -722,4 +723,47 @@ export const SEED_LEADERBOARD = [
   { rank: 2, handle: 'NullByte_OU', branch: 'CSE · 2nd Yr', solved: 3, points: 450 },
   { rank: 3, handle: 'PacketHawk', branch: 'AI&ML · 3rd Yr', solved: 3, points: 420 },
   { rank: 4, handle: 'RootShield', branch: 'ECE · 2nd Yr', solved: 2, points: 250 },
+];
+
+export const SEED_SITE_SETTINGS = {
+  key: 'main',
+  contactEmail: 'oucecipher@osmania.ac.in',
+  instagramUrl: '',
+  linkedinUrl: '',
+  defaultRegistrationFormUrl: '',
+};
+
+export const SEED_BLOGS = [
+  {
+    slug: 'cipher-club-ouce-inauguration-report',
+    title: 'Cipher Club OUCE Officially Inaugurated at AV Lab',
+    category: 'Event Report',
+    authorName: 'Cipher Club Editorial',
+    authorRole: 'Executive Committee · OUCE',
+    dateLabel: '17 December 2026',
+    coverImage: '/media/inauguration-poster.jpg',
+    summary:
+      'Highlights from the official launch of Cipher Club (Centre for Information Protection, Hacking & Ethical Research) with Chief Patron Sr. Prof. Kumar Molugaram and Faculty Advisor Prof. P. Chandra Shekar.',
+    content:
+      'Cipher Club — OUCE was officially inaugurated on 17 December 2026 at the AV Lab, Main Building, University College of Engineering, Osmania University.\n\nHon\'ble Vice-Chancellor Sr. Prof. Kumar Molugaram graced the ceremony as Chief Patron alongside Principal and Faculty Advisor Prof. P. Chandra Shekar, Executive Committee office bearers, Steering Committee, and students across engineering branches.\n\nThe launch unveiled our six core security tracks — Web & API Exploitation, Cryptography, Reverse Engineering, Forensics & OSINT, Blue Team Defense, and Cloud/AI Security — along with the Dec 2026 to Jun 2027 academic roadmap.',
+    tags: ['Inauguration', 'OUCE', 'Launch'],
+    published: true,
+    featured: true,
+  },
+  {
+    slug: 'hack-proof-your-future-workshop-preview',
+    title: 'Upcoming: Hack-Proof Your Future & One-Day Workshop (Dec 22)',
+    category: 'Club Update',
+    authorName: 'Technical Wing · OUCE',
+    authorRole: 'Cipher Club Technical Team',
+    dateLabel: '17 December 2026',
+    coverImage: '/media/industry-talk-poster.jpg',
+    summary:
+      'What to expect in our December 22 Industry Expert Interaction & One-Day Hands-On Workshop with Mr. KV Krishna Rao (Qualcomm) and Mr. Vasu Adunutula (Pragya Cyber Pvt. Ltd.).',
+    content:
+      'Following today\'s inauguration, Cipher Club hosts our first Industry Expert Interaction & One-Day Workshop on 22 December 2026 at AV Lab, OUCE.\n\nMr. KV Krishna Rao (Qualcomm) and Mr. Vasu Adunutula (Pragya Cyber Pvt. Ltd.) will share real-world insights on cybersecurity in the AI and Quantum era, career paths for engineering students, and practical offensive-defensive lab demonstrations.\n\nOpen to all colleges — keep an eye on the Events page to submit the Google Form registration once live.',
+    tags: ['Industry Talk', 'Workshop', 'AI Security'],
+    published: true,
+    featured: true,
+  },
 ];

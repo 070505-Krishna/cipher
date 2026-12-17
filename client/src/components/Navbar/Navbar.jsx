@@ -11,6 +11,7 @@ const PRIMARY_NAV_ITEMS = [
 
 const DRAWER_NAV_ITEMS = [
   { to: '/about', label: 'About & Tracks', desc: 'Club mission, 6 wings & ethical charter' },
+  { to: '/blog', label: 'Blog & Reports', desc: 'Event recaps, writeups & club updates' },
   { to: '/gallery', label: 'Gallery', desc: 'Event posters, campus labs & highlights' },
   { to: '/resources', label: 'Learning Resources', desc: 'Study roadmap & practice platforms' },
 ];

@@ -55,6 +55,7 @@ const eventSchema = new mongoose.Schema(
     },
     seatsTotal: { type: Number, default: 100 },
     seatsTaken: { type: Number, default: 0 },
+    registrationUrl: { type: String, default: '' },
     collectFields: [collectFieldSchema],
     featured: { type: Boolean, default: false },
   },

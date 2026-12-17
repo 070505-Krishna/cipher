@@ -1,7 +1,34 @@
 import crypto from 'node:crypto';
 
+const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+if (!process.env.AUTH_SECRET && !process.env.COMMITTEE_PASSCODE) {
+  console.warn(
+    '[cipher-auth] AUTH_SECRET is not set; using an ephemeral per-boot secret (tokens reset on restart).'
+  );
+}
+
 const TOKEN_SECRET =
-  process.env.AUTH_SECRET || process.env.COMMITTEE_PASSCODE || 'cipher-ouce-prod-secret-change-me';
+  process.env.AUTH_SECRET || process.env.COMMITTEE_PASSCODE || EPHEMERAL_FALLBACK_SECRET;
+
+export function sanitizeUrl(rawUrl, { allowRelative = true, allowDataImage = false } = {}) {
+  const val = String(rawUrl || '').trim();
+  if (!val) return '';
+  if (allowRelative && val.startsWith('/') && !val.startsWith('//')) {
+    return val;
+  }
+  if (allowDataImage && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Reject malformed or dangerous URL schemes (javascript:, data:text/html, etc.)
+  }
+  return '';
+}
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -18,7 +45,7 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function signAuthToken(payload, expiresInMs = 1000 * 60 * 60 * 24 * 7) {
+export function signAuthToken(payload, expiresInMs = 1000 * 60 * 60 * 12) {
   const body = {
     ...payload,
     exp: Date.now() + expiresInMs,

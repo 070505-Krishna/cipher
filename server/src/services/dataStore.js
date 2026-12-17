@@ -12,11 +12,14 @@ import ContactMessage from '../models/ContactMessage.js';
 import GalleryItem from '../models/GalleryItem.js';
 import CtfChallenge from '../models/CtfChallenge.js';
 import ExecutiveAccount from '../models/ExecutiveAccount.js';
-import { hashPassword, verifyPassword } from '../utils/auth.js';
+import BlogPost from '../models/BlogPost.js';
+import SiteSettings from '../models/SiteSettings.js';
+import { hashPassword, sanitizeUrl, verifyPassword } from '../utils/auth.js';
 import {
   DEFAULT_COLLECT_FIELDS,
   SEED_ANNOUNCEMENTS,
   SEED_APPLICATIONS,
+  SEED_BLOGS,
   SEED_CTF_CHALLENGES,
   SEED_EVENTS,
   SEED_EXECUTIVE_PROFILES,
@@ -24,6 +27,7 @@ import {
   SEED_LEADERBOARD,
   SEED_PATRONAGE,
   SEED_RESOURCES,
+  SEED_SITE_SETTINGS,
   SEED_TEAM,
 } from '../data/seedData.js';
 
@@ -57,6 +61,8 @@ function buildInitialStore() {
       createdAt: new Date().toISOString(),
     })),
     ctfChallenges: structuredClone(SEED_CTF_CHALLENGES),
+    blogs: structuredClone(SEED_BLOGS),
+    siteSettings: structuredClone(SEED_SITE_SETTINGS),
     executives: buildSeedExecutives(),
     applications: SEED_APPLICATIONS.map((app, i) => ({
       _id: `app-seed-${i + 1}`,
@@ -80,6 +86,11 @@ function loadLocalStore() {
         ctfChallenges: Array.isArray(parsed.ctfChallenges)
           ? parsed.ctfChallenges
           : defaults.ctfChallenges,
+        blogs: Array.isArray(parsed.blogs) ? parsed.blogs : defaults.blogs,
+        siteSettings:
+          parsed.siteSettings && typeof parsed.siteSettings === 'object'
+            ? { ...defaults.siteSettings, ...parsed.siteSettings }
+            : defaults.siteSettings,
         executives:
           Array.isArray(parsed.executives) && parsed.executives.length > 0
             ? parsed.executives
@@ -111,7 +122,7 @@ export function isDbConnected() {
 export async function ensureSeededIfConnected() {
   if (!isDbConnected()) return;
 
-  const [eventCount, teamCount, annCount, resCount, galCount, ctfCount, execCount] =
+  const [eventCount, teamCount, annCount, resCount, galCount, ctfCount, execCount, blogCount, settingsCount] =
     await Promise.all([
       Event.countDocuments(),
       TeamMember.countDocuments(),
@@ -120,6 +131,8 @@ export async function ensureSeededIfConnected() {
       GalleryItem.countDocuments(),
       CtfChallenge.countDocuments(),
       ExecutiveAccount.countDocuments(),
+      BlogPost.countDocuments(),
+      SiteSettings.countDocuments(),
     ]);
 
   if (eventCount === 0) await Event.insertMany(SEED_EVENTS);
@@ -129,6 +142,8 @@ export async function ensureSeededIfConnected() {
   if (galCount === 0 && SEED_GALLERY.length > 0) await GalleryItem.insertMany(SEED_GALLERY);
   if (ctfCount === 0) await CtfChallenge.insertMany(SEED_CTF_CHALLENGES);
   if (execCount === 0) await ExecutiveAccount.insertMany(buildSeedExecutives());
+  if (blogCount === 0 && SEED_BLOGS.length > 0) await BlogPost.insertMany(SEED_BLOGS);
+  if (settingsCount === 0) await SiteSettings.create(SEED_SITE_SETTINGS);
 }
 
 export function recordAuditEntry(actor, action, target) {
@@ -170,6 +185,27 @@ export async function authenticateExecutive(userId, password) {
     throw Object.assign(new Error('Invalid Executive ID or password.'), { statusCode: 401 });
   }
 
+  return {
+    userId: account.userId,
+    name: account.name,
+    role: account.role,
+    photoUrl: account.photoUrl || '',
+  };
+}
+
+export async function getActiveExecutive(userId) {
+  const normId = String(userId || '').trim().toLowerCase();
+  if (!normId) return null;
+  let account = null;
+  if (isDbConnected()) {
+    account = await ExecutiveAccount.findOne({ userId: normId, active: true })
+      .select('-passwordHash')
+      .lean();
+  } else {
+    account =
+      memoryStore.executives.find((e) => e.userId.toLowerCase() === normId && e.active) || null;
+  }
+  if (!account) return null;
   return {
     userId: account.userId,
     name: account.name,
@@ -333,9 +369,9 @@ export async function createTeamMember(payload) {
     track: String(payload.track || '').trim(),
     department: String(payload.department || 'OUCE').trim(),
     bio: String(payload.bio || '').trim(),
-    photoUrl: String(payload.photoUrl || '').trim(),
-    github: String(payload.github || '').trim(),
-    linkedin: String(payload.linkedin || '').trim(),
+    photoUrl: sanitizeUrl(payload.photoUrl, { allowRelative: true, allowDataImage: true }),
+    github: sanitizeUrl(payload.github, { allowRelative: false }),
+    linkedin: sanitizeUrl(payload.linkedin, { allowRelative: false }),
     order: Number.isFinite(Number(payload.order)) ? Number(payload.order) : nextOrder,
   };
 
@@ -453,7 +489,7 @@ export async function createGalleryItem(payload) {
     category: payload.category || 'Campus',
     dateLabel: String(payload.dateLabel || '').trim(),
     caption: String(payload.caption || '').trim(),
-    imageUrl: String(payload.imageUrl || '').trim(),
+    imageUrl: sanitizeUrl(payload.imageUrl, { allowRelative: true, allowDataImage: true }),
   };
 
   if (!doc.title || !doc.imageUrl) {
@@ -1013,6 +1049,9 @@ function sanitizeEventPayload(body, isCreate = false) {
     const parsed = Number(body.seatsTotal);
     if (Number.isFinite(parsed) && parsed > 0) out.seatsTotal = Math.round(parsed);
   }
+  if (body.registrationUrl !== undefined) {
+    out.registrationUrl = sanitizeUrl(body.registrationUrl, { allowRelative: false });
+  }
   if (Array.isArray(body.collectFields)) {
     out.collectFields = body.collectFields.map((f) => ({
       key: String(f.key || f.label || 'field')
@@ -1110,4 +1149,203 @@ export async function createContactMessage(payload) {
   memoryStore.contacts.push(record);
   saveLocalStore();
   return record;
+}
+
+/* ---------------- Site Settings (Social & Default Links) ---------------- */
+
+export async function getSiteSettings() {
+  if (isDbConnected()) {
+    let settings = await SiteSettings.findOne({ key: 'main' }).lean();
+    if (!settings) {
+      const created = await SiteSettings.create(SEED_SITE_SETTINGS);
+      settings = created.toObject();
+    }
+    return {
+      contactEmail: settings.contactEmail || SEED_SITE_SETTINGS.contactEmail,
+      instagramUrl: settings.instagramUrl || '',
+      linkedinUrl: settings.linkedinUrl || '',
+      defaultRegistrationFormUrl: settings.defaultRegistrationFormUrl || '',
+    };
+  }
+  return {
+    contactEmail: memoryStore.siteSettings.contactEmail || SEED_SITE_SETTINGS.contactEmail,
+    instagramUrl: memoryStore.siteSettings.instagramUrl || '',
+    linkedinUrl: memoryStore.siteSettings.linkedinUrl || '',
+    defaultRegistrationFormUrl: memoryStore.siteSettings.defaultRegistrationFormUrl || '',
+  };
+}
+
+export async function updateSiteSettings(payload) {
+  const patch = {};
+  if (payload.contactEmail !== undefined) {
+    const email = String(payload.contactEmail).trim().toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw Object.assign(new Error('Please enter a valid contact email address.'), {
+        statusCode: 400,
+      });
+    }
+    patch.contactEmail = email || SEED_SITE_SETTINGS.contactEmail;
+  }
+  if (payload.instagramUrl !== undefined) {
+    patch.instagramUrl = sanitizeUrl(payload.instagramUrl, { allowRelative: false });
+  }
+  if (payload.linkedinUrl !== undefined) {
+    patch.linkedinUrl = sanitizeUrl(payload.linkedinUrl, { allowRelative: false });
+  }
+  if (payload.defaultRegistrationFormUrl !== undefined) {
+    patch.defaultRegistrationFormUrl = sanitizeUrl(payload.defaultRegistrationFormUrl, {
+      allowRelative: false,
+    });
+  }
+
+  if (isDbConnected()) {
+    const updated = await SiteSettings.findOneAndUpdate(
+      { key: 'main' },
+      { $set: patch },
+      { upsert: true, new: true }
+    ).lean();
+    return {
+      contactEmail: updated.contactEmail,
+      instagramUrl: updated.instagramUrl || '',
+      linkedinUrl: updated.linkedinUrl || '',
+      defaultRegistrationFormUrl: updated.defaultRegistrationFormUrl || '',
+    };
+  }
+
+  memoryStore.siteSettings = { ...memoryStore.siteSettings, ...patch };
+  saveLocalStore();
+  return getSiteSettings();
+}
+
+/* ---------------- Blog Posts & Event Reports ---------------- */
+
+export async function getBlogPosts({ category, includeDrafts = false } = {}) {
+  const filter = {};
+  if (!includeDrafts) filter.published = true;
+  if (category && category !== 'All') filter.category = category;
+
+  if (isDbConnected()) {
+    return BlogPost.find(filter).sort({ featured: -1, createdAt: -1 }).lean();
+  }
+
+  return memoryStore.blogs
+    .filter((post) => {
+      if (!includeDrafts && post.published === false) return false;
+      if (filter.category && post.category !== filter.category) return false;
+      return true;
+    })
+    .slice()
+    .reverse();
+}
+
+export async function getBlogPostBySlug(slug, includeDrafts = false) {
+  if (isDbConnected()) {
+    const query = includeDrafts ? { slug } : { slug, published: true };
+    return BlogPost.findOne(query).lean();
+  }
+  return (
+    memoryStore.blogs.find(
+      (b) => b.slug === slug && (includeDrafts || b.published !== false)
+    ) || null
+  );
+}
+
+export async function createBlogPost(payload) {
+  const title = String(payload.title || '').trim();
+  const summary = String(payload.summary || '').trim();
+  const content = String(payload.content || '').trim();
+  if (!title || !summary || !content) {
+    throw Object.assign(new Error('Blog title, summary, and article content are required.'), {
+      statusCode: 400,
+    });
+  }
+
+  const slugBase = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+  const slug = `${slugBase || 'post'}-${Date.now().toString().slice(-4)}`;
+
+  const doc = {
+    slug,
+    title,
+    category: ['Event Report', 'Technical Writeup', 'Research', 'Club Update'].includes(
+      payload.category
+    )
+      ? payload.category
+      : 'Event Report',
+    authorName: String(payload.authorName || 'Cipher Club Editorial').trim(),
+    authorRole: String(payload.authorRole || 'Executive Committee · OUCE').trim(),
+    dateLabel:
+      String(payload.dateLabel || '').trim() ||
+      new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+    coverImage: sanitizeUrl(payload.coverImage, { allowRelative: true, allowDataImage: true }),
+    summary,
+    content,
+    tags: Array.isArray(payload.tags)
+      ? payload.tags.map((t) => String(t).trim()).filter(Boolean)
+      : [],
+    published: payload.published !== false,
+    featured: Boolean(payload.featured),
+  };
+
+  if (isDbConnected()) {
+    const created = await BlogPost.create(doc);
+    return created.toObject();
+  }
+
+  const entry = {
+    _id: `blog-${Date.now()}`,
+    ...doc,
+    createdAt: new Date().toISOString(),
+  };
+  memoryStore.blogs.push(entry);
+  saveLocalStore();
+  return entry;
+}
+
+export async function updateBlogPost(slug, payload) {
+  const patch = {};
+  if (payload.title !== undefined) patch.title = String(payload.title).trim();
+  if (payload.category !== undefined) patch.category = String(payload.category).trim();
+  if (payload.authorName !== undefined) patch.authorName = String(payload.authorName).trim();
+  if (payload.authorRole !== undefined) patch.authorRole = String(payload.authorRole).trim();
+  if (payload.dateLabel !== undefined) patch.dateLabel = String(payload.dateLabel).trim();
+  if (payload.coverImage !== undefined) {
+    patch.coverImage = sanitizeUrl(payload.coverImage, { allowRelative: true, allowDataImage: true });
+  }
+  if (payload.summary !== undefined) patch.summary = String(payload.summary).trim();
+  if (payload.content !== undefined) patch.content = String(payload.content).trim();
+  if (Array.isArray(payload.tags)) {
+    patch.tags = payload.tags.map((t) => String(t).trim()).filter(Boolean);
+  }
+  if (payload.published !== undefined) patch.published = Boolean(payload.published);
+  if (payload.featured !== undefined) patch.featured = Boolean(payload.featured);
+
+  if (isDbConnected()) {
+    const updated = await BlogPost.findOneAndUpdate({ slug }, { $set: patch }, { new: true }).lean();
+    if (!updated) throw Object.assign(new Error('Blog post not found'), { statusCode: 404 });
+    return updated;
+  }
+
+  const idx = memoryStore.blogs.findIndex((b) => b.slug === slug);
+  if (idx === -1) throw Object.assign(new Error('Blog post not found'), { statusCode: 404 });
+  memoryStore.blogs[idx] = { ...memoryStore.blogs[idx], ...patch };
+  saveLocalStore();
+  return memoryStore.blogs[idx];
+}
+
+export async function deleteBlogPost(slug) {
+  if (isDbConnected()) {
+    const deleted = await BlogPost.findOneAndDelete({ slug }).lean();
+    if (!deleted) throw Object.assign(new Error('Blog post not found'), { statusCode: 404 });
+    return deleted;
+  }
+
+  const idx = memoryStore.blogs.findIndex((b) => b.slug === slug);
+  if (idx === -1) throw Object.assign(new Error('Blog post not found'), { statusCode: 404 });
+  const [removed] = memoryStore.blogs.splice(idx, 1);
+  saveLocalStore();
+  return removed;
 }
