@@ -1,5 +1,6 @@
 export async function apiRequest(path, options = {}) {
   const response = await fetch(`/api${path}`, {
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
@@ -21,13 +22,8 @@ export const DEFAULT_SITE_SETTINGS = {
   defaultRegistrationFormUrl: '',
 };
 
-let settingsPromise = null;
-
-export function getSiteSettingsCached(forceRefresh = false) {
-  if (!settingsPromise || forceRefresh) {
-    settingsPromise = apiRequest('/settings')
-      .then((res) => ({ ...DEFAULT_SITE_SETTINGS, ...(res.settings || {}) }))
-      .catch(() => ({ ...DEFAULT_SITE_SETTINGS }));
-  }
-  return settingsPromise;
+export function getSiteSettingsCached() {
+  return apiRequest('/settings')
+    .then((res) => ({ ...DEFAULT_SITE_SETTINGS, ...(res.settings || {}) }))
+    .catch(() => ({ ...DEFAULT_SITE_SETTINGS }));
 }

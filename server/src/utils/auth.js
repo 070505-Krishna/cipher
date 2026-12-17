@@ -11,13 +11,17 @@ const TOKEN_SECRET =
   process.env.AUTH_SECRET || process.env.COMMITTEE_PASSCODE || EPHEMERAL_FALLBACK_SECRET;
 
 export function sanitizeUrl(rawUrl, { allowRelative = true, allowDataImage = false } = {}) {
-  const val = String(rawUrl || '').trim();
+  let val = String(rawUrl || '').trim();
   if (!val) return '';
   if (allowRelative && val.startsWith('/') && !val.startsWith('//')) {
     return val;
   }
   if (allowDataImage && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
     return val;
+  }
+  // Auto-add https:// if user pasted a domain URL without protocol (e.g. forms.gle/abc)
+  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(val) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$|\?|#)/.test(val)) {
+    val = `https://${val}`;
   }
   try {
     const parsed = new URL(val);

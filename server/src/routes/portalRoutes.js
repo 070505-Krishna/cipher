@@ -55,6 +55,11 @@ import {
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 function createRateLimiter({ windowMs, max, message }) {
   const hits = new Map();
   return (req, res, next) => {

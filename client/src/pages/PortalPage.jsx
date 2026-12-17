@@ -169,19 +169,21 @@ export default function PortalPage() {
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [settingsMsg, setSettingsMsg] = useState({ type: '', text: '' });
 
-  const refreshEvents = useCallback(async () => {
-    const d = await apiRequest('/events');
-    const list = d.events || [];
-    setEvents(list);
-    if (list.length > 0 && !editingSlug) {
-      setEditingSlug(list[0].slug);
-      setEventDraft(toEditableEvent(list[0]));
-    }
-  }, [editingSlug]);
-
   useEffect(() => {
-    refreshEvents().catch(() => {});
-  }, [refreshEvents]);
+    apiRequest('/events')
+      .then((d) => {
+        const list = d.events || [];
+        setEvents(list);
+        if (list.length > 0) {
+          setEditingSlug((prev) => {
+            if (prev) return prev;
+            setEventDraft(toEditableEvent(list[0]));
+            return list[0].slug;
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const loadCommitteeData = useCallback(async (tokenVal) => {
     const headers = { Authorization: `Bearer ${tokenVal}` };
@@ -827,7 +829,6 @@ export default function PortalPage() {
         body: JSON.stringify(siteSettings),
       });
       setSiteSettings(res.settings);
-      getSiteSettingsCached(true);
       setSettingsMsg({ type: 'success', text: res.message });
     } catch (err) {
       setSettingsMsg({ type: 'error', text: err.message });
@@ -1195,12 +1196,12 @@ export default function PortalPage() {
                       <label className="form-field">
                         <span>Google Form Registration URL</span>
                         <input
-                          type="url"
+                          type="text"
                           value={eventDraft.registrationUrl}
                           onChange={(e) =>
                             setEventDraft({ ...eventDraft, registrationUrl: e.target.value })
                           }
-                          placeholder="https://docs.google.com/forms/..."
+                          placeholder="https://docs.google.com/forms/... or forms.gle/..."
                         />
                       </label>
                     </div>
@@ -1356,6 +1357,12 @@ export default function PortalPage() {
                         </button>
                       </div>
                     </div>
+
+                    {eventSaveMsg.text && (
+                      <div className={`status-banner status-banner--${eventSaveMsg.type}`}>
+                        {eventSaveMsg.text}
+                      </div>
+                    )}
 
                     <button type="submit" className="btn btn--primary">
                       {isCreatingEvent ? 'Create Event & Pin Date' : 'Save Event & Update Calendar'}
@@ -2193,7 +2200,7 @@ export default function PortalPage() {
                       <label className="form-field">
                         <span>Default Event Registration Google Form URL</span>
                         <input
-                          type="url"
+                          type="text"
                           value={siteSettings.defaultRegistrationFormUrl}
                           onChange={(e) =>
                             setSiteSettings({
@@ -2201,7 +2208,7 @@ export default function PortalPage() {
                               defaultRegistrationFormUrl: e.target.value,
                             })
                           }
-                          placeholder="https://docs.google.com/forms/..."
+                          placeholder="https://docs.google.com/forms/... or forms.gle/..."
                         />
                       </label>
                     </div>
@@ -2209,7 +2216,7 @@ export default function PortalPage() {
                       <label className="form-field">
                         <span>Instagram Profile URL</span>
                         <input
-                          type="url"
+                          type="text"
                           value={siteSettings.instagramUrl}
                           onChange={(e) =>
                             setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })
@@ -2220,7 +2227,7 @@ export default function PortalPage() {
                       <label className="form-field">
                         <span>LinkedIn Page URL</span>
                         <input
-                          type="url"
+                          type="text"
                           value={siteSettings.linkedinUrl}
                           onChange={(e) =>
                             setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })
