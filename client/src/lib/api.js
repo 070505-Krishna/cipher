@@ -1,11 +1,12 @@
 export async function apiRequest(path, options = {}) {
+  const { headers: customHeaders, ...restOptions } = options;
   const response = await fetch(`/api${path}`, {
     cache: 'no-store',
+    ...restOptions,
     headers: {
       'Content-Type': 'application/json',
-      ...(options.headers || {}),
+      ...(customHeaders || {}),
     },
-    ...options,
   });
 
   const data = await response.json().catch(() => ({}));

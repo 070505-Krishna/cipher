@@ -1132,6 +1132,11 @@ export async function createEvent(body) {
 
 export async function updateEventBySlug(slug, body) {
   const updates = sanitizeEventPayload(body, false);
+  if (Object.keys(updates).length === 0) {
+    throw Object.assign(new Error('No update fields were received by the server.'), {
+      statusCode: 400,
+    });
+  }
 
   if (isDbConnected()) {
     const updated = await Event.findOneAndUpdate(
