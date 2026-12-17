@@ -98,6 +98,7 @@ export default function PortalPage() {
   const [editingSlug, setEditingSlug] = useState('');
   const [eventDraft, setEventDraft] = useState(EMPTY_NEW_EVENT);
   const [isCreatingEvent, setIsCreatingEvent] = useState(false);
+  const [savingEvent, setSavingEvent] = useState(false);
   const [eventSaveMsg, setEventSaveMsg] = useState({ type: '', text: '' });
   const [newFieldDraft, setNewFieldDraft] = useState({
     label: '',
@@ -319,6 +320,10 @@ export default function PortalPage() {
   const handleSaveEvent = async (e) => {
     e.preventDefault();
     setEventSaveMsg({ type: '', text: '' });
+    setSavingEvent(true);
+
+    const domRegUrl = e.currentTarget.elements?.registrationUrl?.value;
+    const finalRegUrl = domRegUrl !== undefined ? domRegUrl : eventDraft.registrationUrl;
 
     const payload = {
       title: eventDraft.title,
@@ -338,7 +343,7 @@ export default function PortalPage() {
         .filter(Boolean),
       membershipScope: eventDraft.membershipScope,
       audienceScope: eventDraft.audienceScope,
-      registrationUrl: eventDraft.registrationUrl,
+      registrationUrl: finalRegUrl,
       collectFields: eventDraft.collectFields,
     };
 
@@ -355,7 +360,7 @@ export default function PortalPage() {
         setEventDraft(toEditableEvent(res.event));
         setEventSaveMsg({
           type: 'success',
-          text: 'New event created & pinned on the Events Calendar.',
+          text: `Event created! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
         });
       } else {
         const res = await apiRequest(`/committee/events/${editingSlug}`, {
@@ -369,7 +374,7 @@ export default function PortalPage() {
         setEventDraft(toEditableEvent(res.event));
         setEventSaveMsg({
           type: 'success',
-          text: 'Event updated and synced to the live Events page.',
+          text: `Event saved! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
         });
       }
     } catch (err) {
@@ -379,6 +384,8 @@ export default function PortalPage() {
         return;
       }
       setEventSaveMsg({ type: 'error', text: err.message });
+    } finally {
+      setSavingEvent(false);
     }
   };
 
@@ -1215,11 +1222,13 @@ export default function PortalPage() {
                         <label htmlFor="event-reg-url">Google Form Registration URL</label>
                         <input
                           id="event-reg-url"
+                          name="registrationUrl"
                           type="text"
                           value={eventDraft.registrationUrl}
-                          onChange={(e) =>
-                            setEventDraft({ ...eventDraft, registrationUrl: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEventDraft((prev) => ({ ...prev, registrationUrl: val }));
+                          }}
                           placeholder="https://docs.google.com/forms/... or forms.gle/..."
                         />
                         {eventDraft.status === 'past' && (
@@ -1400,8 +1409,12 @@ export default function PortalPage() {
                       </div>
                     )}
 
-                    <button type="submit" className="btn btn--primary">
-                      {isCreatingEvent ? 'Create Event & Pin Date' : 'Save Event & Update Calendar'}
+                    <button type="submit" className="btn btn--primary" disabled={savingEvent}>
+                      {savingEvent
+                        ? 'Saving to Database…'
+                        : isCreatingEvent
+                        ? 'Create Event & Pin Date'
+                        : 'Save Event & Update Calendar'}
                     </button>
                   </form>
                 </div>
