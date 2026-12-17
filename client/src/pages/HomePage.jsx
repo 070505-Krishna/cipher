@@ -178,6 +178,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <PatronageSection patronage={patronage} />
+
       <section className="section section--bordered">
         <div className="container">
           <div className="section-head">
@@ -302,8 +304,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      <PatronageSection patronage={patronage} />
 
       <section className="cta-band">
         <div className="container cta-band__inner">

@@ -17,7 +17,7 @@ function PatronCard({ person, isRoot = false }) {
         </div>
       </div>
       <div className="patron-card__body">
-        <span className="tag-pill tag-pill--crimson">{person.role}</span>
+        <span className="tag-pill patron-card__role">{person.role}</span>
         <h3 className="patron-card__name">{person.name}</h3>
         <div className="patron-card__inst">{person.institution}</div>
         <p className="card__text">{person.bio}</p>
@@ -87,7 +87,11 @@ export default function PatronageSection({ patronage = [] }) {
           </div>
 
           {branchPatrons.length > 0 && (
-            <div className="patron-tree__children">
+            <div
+              className={`patron-tree__children ${
+                branchPatrons.length === 1 ? 'patron-tree__children--single' : ''
+              }`}
+            >
               {branchPatrons.map((person) => (
                 <PatronCard key={person.id} person={person} />
               ))}

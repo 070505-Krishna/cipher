@@ -88,6 +88,11 @@
   gap: 1.75rem;
 }
 
+.patron-tree__children--single {
+  max-width: 420px;
+  grid-template-columns: 1fr;
+}
+
 .patron-card {
   width: 100%;
   padding: 0;
@@ -161,7 +166,7 @@
 .patron-card__inst {
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--accent-maroon);
+  color: var(--ink-muted);
   margin-bottom: 0.25rem;
 }
 

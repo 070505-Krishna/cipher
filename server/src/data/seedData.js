@@ -36,28 +36,29 @@ export const DEFAULT_COLLECT_FIELDS = [
 export const SEED_PATRONAGE = [
   {
     id: 'vc',
-    role: 'Senior Professor & Vice-Chancellor',
-    institution: 'Osmania University',
-    name: 'Prof. Kumar Molugaram',
+    role: 'Chief Patron',
+    institution: "Hon'ble Vice-Chancellor, Osmania University",
+    name: 'Sr. Prof. Kumar Molugaram',
     photoUrl: '/media/vc.jpg',
-    bio: 'Senior Professor & Vice-Chancellor guiding academic excellence and student innovation across Osmania University.',
+    bio: 'Guiding academic excellence and student innovation across Osmania University.',
   },
   {
     id: 'principal',
-    role: 'Principal',
-    institution: 'OUCE, Osmania University',
+    role: 'Faculty Adviser',
+    institution: 'Principal, OUCE, Osmania University',
     name: 'Prof. P. Chandra Shekar',
     photoUrl: '/media/principal.jpg',
-    bio: 'Patron supporting technical clubs, cybersecurity research labs, and campus initiatives at OUCE.',
+    bio: 'Guiding technical clubs, cybersecurity research labs, and campus initiatives at OUCE.',
   },
-  {
-    id: 'vp',
-    role: 'Vice Principal',
-    institution: 'OUCE, Osmania University',
-    name: 'Prof. B. Mangu',
-    photoUrl: '/media/vp.jpg',
-    bio: 'Supporting student-led engineering communities, fests, and industry collaborations at OUCE.',
-  },
+  // Hidden for now per club update:
+  // {
+  //   id: 'vp',
+  //   role: 'Vice Principal',
+  //   institution: 'OUCE, Osmania University',
+  //   name: 'Prof. B. Mangu',
+  //   photoUrl: '/media/vp.jpg',
+  //   bio: 'Supporting student-led engineering communities, fests, and industry collaborations at OUCE.',
+  // },
 ];
 
 export const SEED_EVENTS = [

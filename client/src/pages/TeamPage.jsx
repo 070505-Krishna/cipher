@@ -158,7 +158,7 @@ export default function TeamPage() {
             <span className="page-title__accent">CIPHER CLUB.</span>
           </h1>
           <p className="page-lead">
-            Institutional patronage, Faculty Coordinators, Executive Council, Steering Committee,
+            Institutional patronage, Faculty Coordinators, Executive Committee, Steering Committee,
             PR, Organizing, Design, and Technical Leads driving Cipher Club at OUCE.
           </p>
         </div>
