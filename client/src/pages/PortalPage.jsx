@@ -176,11 +176,8 @@ export default function PortalPage() {
         setEvents(list);
         if (list.length > 0) {
           const defaultEv = list.find((ev) => ev.status !== 'past') || list[0];
-          setEditingSlug((prev) => {
-            if (prev) return prev;
-            setEventDraft(toEditableEvent(defaultEv));
-            return defaultEv.slug;
-          });
+          setEditingSlug((prev) => prev || defaultEv.slug);
+          setEventDraft((prev) => (prev.title ? prev : toEditableEvent(defaultEv)));
         }
       })
       .catch(() => {});
@@ -1214,9 +1211,10 @@ export default function PortalPage() {
                         </select>
                       </label>
 
-                      <label className="form-field">
-                        <span>Google Form Registration URL</span>
+                      <div className="form-field">
+                        <label htmlFor="event-reg-url">Google Form Registration URL</label>
                         <input
+                          id="event-reg-url"
                           type="text"
                           value={eventDraft.registrationUrl}
                           onChange={(e) =>
@@ -1241,7 +1239,7 @@ export default function PortalPage() {
                               </span>
                             ) : null;
                           })()}
-                      </label>
+                      </div>
                     </div>
 
                     <div className="portal-two-col">
