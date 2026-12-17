@@ -295,13 +295,13 @@ export const SEED_TEAM = [
     order: 1,
   },
   {
-    name: 'Lalita Bhuvaneswari',
+    name: 'D. Sri Lalita Bhuvaneswari',
     role: 'Vice President',
     group: 'executive',
     track: 'Executive Committee · Operations & Wings',
     department: 'OUCE',
     bio: 'Oversees wing coordination, member onboarding, and semester activity execution.',
-    photoUrl: '',
+    photoUrl: '/media/members/lalita-bhuvaneswari.jpg',
     github: '',
     linkedin: '',
     order: 2,
@@ -428,6 +428,18 @@ export const SEED_TEAM = [
     linkedin: '',
     order: 12,
   },
+  {
+    name: 'Nishitha Eerishetty',
+    role: 'Steering Committee',
+    group: 'steering',
+    track: 'Advisory & Community Strategy',
+    department: 'OUCE',
+    bio: 'Supports club governance, event planning, and cross-branch community initiatives.',
+    photoUrl: '/media/members/nishitha-eerishetty.jpg',
+    github: '',
+    linkedin: '',
+    order: 13,
+  },
 
   // PR, Organizing & Design Teams
   {
@@ -440,7 +452,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/jay-shreeram-yeraballi.jpg',
     github: '',
     linkedin: '',
-    order: 13,
+    order: 14,
   },
   {
     name: 'Benedict Keerthan',
@@ -452,7 +464,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/benedict-keerthan.jpg',
     github: '',
     linkedin: '',
-    order: 14,
+    order: 15,
   },
   {
     name: 'Akhil',
@@ -464,7 +476,7 @@ export const SEED_TEAM = [
     photoUrl: '/media/members/akhil.jpg',
     github: '',
     linkedin: '',
-    order: 15,
+    order: 16,
   },
 
   // Technical Leads
@@ -475,10 +487,10 @@ export const SEED_TEAM = [
     track: 'Web Exploitation & Portal Engineering',
     department: 'OUCE',
     bio: 'Heads Web & AppSec labs, OWASP Top 10 clinics, and web CTF challenge engineering.',
-    photoUrl: '',
+    photoUrl: '/media/members/rishith-malyala.jpg',
     github: '',
     linkedin: '',
-    order: 16,
+    order: 17,
   },
   {
     name: 'Anirudh Kasturi',
@@ -490,7 +502,7 @@ export const SEED_TEAM = [
     photoUrl: '',
     github: '',
     linkedin: '',
-    order: 17,
+    order: 18,
   },
 ];
 
@@ -503,9 +515,9 @@ export const SEED_EXECUTIVE_PROFILES = [
   },
   {
     userId: 'vp1@ouce',
-    name: 'Lalita Bhuvaneswari',
+    name: 'D. Sri Lalita Bhuvaneswari',
     role: 'Vice President',
-    photoUrl: '',
+    photoUrl: '/media/members/lalita-bhuvaneswari.jpg',
   },
   {
     userId: 'vp2@ouce',

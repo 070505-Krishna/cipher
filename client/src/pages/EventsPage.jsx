@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiRequest } from '../lib/api';
 import './EventsPage.css';
+
+// Replace with your live Google Form URL(s) when ready
+const DEFAULT_GOOGLE_FORM_URL = '';
 
 const CATEGORY_FILTERS = [
   'All',
@@ -85,18 +87,6 @@ export default function EventsPage() {
   });
   const [editingSticky, setEditingSticky] = useState(false);
   const [stickyDraft, setStickyDraft] = useState('');
-  const [regForm, setRegForm] = useState({
-    fullName: '',
-    institutionType: 'uceou',
-    collegeName: '',
-    rollNumber: '',
-    email: '',
-    branch: 'CSE',
-    yearOfStudy: '2nd Year',
-    customResponses: {},
-  });
-  const [regStatus, setRegStatus] = useState({ type: '', text: '' });
-  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -169,69 +159,18 @@ export default function EventsPage() {
     })
     .filter(Boolean);
 
-  const openModal = (ev) => {
+  const handleRegisterClick = (ev) => {
+    const formUrl = ev?.registrationUrl || DEFAULT_GOOGLE_FORM_URL;
+    if (formUrl) {
+      window.open(formUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setSelectedEvent(ev);
-    setRegStatus({ type: '', text: '' });
-    setRegForm({
-      fullName: '',
-      institutionType: 'uceou',
-      collegeName: '',
-      rollNumber: '',
-      email: '',
-      branch: 'CSE',
-      yearOfStudy: '2nd Year',
-      customResponses: {},
-    });
   };
 
   const closeModal = () => {
     setSelectedEvent(null);
-    setRegStatus({ type: '', text: '' });
   };
-
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
-    if (!selectedEvent) return;
-
-    setSubmitting(true);
-    setRegStatus({ type: '', text: '' });
-
-    try {
-      const res = await apiRequest('/registrations', {
-        method: 'POST',
-        body: JSON.stringify({
-          eventSlug: selectedEvent.slug,
-          ...regForm,
-        }),
-      });
-      setRegStatus({ type: 'success', text: res.message });
-      setEvents((prev) =>
-        prev.map((ev) =>
-          ev.slug === selectedEvent.slug
-            ? { ...ev, seatsTaken: ev.seatsTaken + 1 }
-            : ev
-        )
-      );
-      setRegForm({
-        fullName: '',
-        institutionType: 'uceou',
-        collegeName: '',
-        rollNumber: '',
-        email: '',
-        branch: 'CSE',
-        yearOfStudy: '2nd Year',
-        customResponses: {},
-      });
-    } catch (err) {
-      setRegStatus({ type: 'error', text: err.message });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const activeCollectFields = (selectedEvent?.collectFields || []).filter(
-    (f) => f.enabled !== false
-  );
 
   return (
     <main className="page-shell">
@@ -247,9 +186,8 @@ export default function EventsPage() {
               <span className="page-title__accent">ACTIVITY CALENDAR.</span>
             </h1>
             <p className="page-lead">
-              Explore Cipher Club UCEOU&apos;s academic schedule. Whenever the Technical Secretary or
-              President pins an exact date, a crimson pin and floating cloud sticky note mark that
-              day on the calendar.
+              Explore Cipher Club UCEOU&apos;s academic schedule. Whenever an exact event date is
+              scheduled, a crimson pin and floating cloud sticky note mark that day on the calendar.
             </p>
           </div>
 
@@ -274,9 +212,6 @@ export default function EventsPage() {
                 All Cards
               </button>
             </div>
-            <Link to="/portal" className="btn btn--ghost">
-              Committee Edit →
-            </Link>
           </div>
         </div>
       </section>
@@ -401,7 +336,7 @@ export default function EventsPage() {
                           <button
                             type="button"
                             className="calendar-sticky-note__body"
-                            onClick={() => openModal(activeCalendarEvent)}
+                            onClick={() => handleRegisterClick(activeCalendarEvent)}
                             title="Click to register for this event"
                           >
                             <span className="calendar-sticky-note__title">
@@ -502,7 +437,7 @@ export default function EventsPage() {
                                 }`}
                                 onClick={() => {
                                   if (isFocused) {
-                                    openModal(dayEvent);
+                                    handleRegisterClick(dayEvent);
                                   } else {
                                     setSelectedEventSlug(dayEvent.slug);
                                   }
@@ -556,13 +491,6 @@ export default function EventsPage() {
                   <article className="card card--accent-top calendar-event-panel">
                     <div className="event-card__top">
                       <ScopeBadges ev={activeCalendarEvent} />
-                      <span className="tag-pill">
-                        {Math.max(
-                          0,
-                          activeCalendarEvent.seatsTotal - activeCalendarEvent.seatsTaken
-                        )}{' '}
-                        / {activeCalendarEvent.seatsTotal} left
-                      </span>
                     </div>
 
                     <h2 className="calendar-event-panel__title">{activeCalendarEvent.title}</h2>
@@ -608,21 +536,13 @@ export default function EventsPage() {
                     </div>
 
                     <div className="event-card__footer">
-                      <span className="event-card__seats">
-                        Strength: {activeCalendarEvent.seatsTaken} /{' '}
-                        {activeCalendarEvent.seatsTotal}
-                      </span>
+                      <span className="event-card__seats">Google Form Registration</span>
                       <button
                         type="button"
                         className="btn btn--primary"
-                        onClick={() => openModal(activeCalendarEvent)}
-                        disabled={
-                          activeCalendarEvent.seatsTaken >= activeCalendarEvent.seatsTotal
-                        }
+                        onClick={() => handleRegisterClick(activeCalendarEvent)}
                       >
-                        {activeCalendarEvent.seatsTaken >= activeCalendarEvent.seatsTotal
-                          ? 'Event Full'
-                          : 'Register Seat'}
+                        Register
                       </button>
                     </div>
                   </article>
@@ -642,7 +562,7 @@ export default function EventsPage() {
                       <tr>
                         <th>Month / Date</th>
                         <th>Proposed Event</th>
-                        <th>Eligibility &amp; Strength</th>
+                        <th>Eligibility</th>
                         <th>Key Activities</th>
                         <th>Action</th>
                       </tr>
@@ -678,9 +598,6 @@ export default function EventsPage() {
                                 ? 'UCEOU Only'
                                 : 'All Colleges'}
                             </div>
-                            <div className="activity-table__strength">
-                              {ev.seatsTaken}/{ev.seatsTotal} seats
-                            </div>
                           </td>
                           <td>
                             <ul className="activity-table__list">
@@ -693,7 +610,7 @@ export default function EventsPage() {
                             <button
                               type="button"
                               className="btn btn--ghost activity-table__btn"
-                              onClick={() => openModal(ev)}
+                              onClick={() => handleRegisterClick(ev)}
                             >
                               Register
                             </button>
@@ -741,14 +658,13 @@ export default function EventsPage() {
                 <div className="events-grid">
                   {filteredEvents.map((ev) => {
                     const isPast = ev.status === 'past';
-                    const remaining = Math.max(0, ev.seatsTotal - ev.seatsTaken);
 
                     return (
                       <article key={ev.slug} className="card card--accent-top event-card">
                         <div className="event-card__top">
                           <ScopeBadges ev={ev} />
                           <span className={`tag-pill ${isPast ? '' : 'tag-pill--crimson'}`}>
-                            {isPast ? 'Completed' : `${remaining} left`}
+                            {isPast ? 'Completed' : ev.dateLabel}
                           </span>
                         </div>
 
@@ -773,17 +689,14 @@ export default function EventsPage() {
                         </div>
 
                         <div className="event-card__footer">
-                          <span className="event-card__seats">
-                            Strength: {ev.seatsTaken} / {ev.seatsTotal}
-                          </span>
+                          <span className="event-card__seats">Google Form Registration</span>
                           {!isPast ? (
                             <button
                               type="button"
                               className="btn btn--primary"
-                              onClick={() => openModal(ev)}
-                              disabled={remaining === 0}
+                              onClick={() => handleRegisterClick(ev)}
                             >
-                              {remaining === 0 ? 'Full' : 'Register Seat'}
+                              Register
                             </button>
                           ) : (
                             <span className="tag-pill">Archived</span>
@@ -825,192 +738,20 @@ export default function EventsPage() {
               </button>
             </div>
 
-            {selectedEvent.membershipScope === 'club_only' && (
-              <div className="status-banner status-banner--error">
-                <strong>Club Members Only:</strong> Please use the email from your Cipher Club
-                membership application (or <Link to="/join">join the club first</Link>).
-              </div>
-            )}
+            <div className="status-banner status-banner--success">
+              <strong>Google Form Registration Coming Soon:</strong> The Google Form link for this
+              event will be updated shortly. For inquiries, contact{' '}
+              <a href="mailto:oucecipher@osmania.ac.in" style={{ textDecoration: 'underline' }}>
+                oucecipher@osmania.ac.in
+              </a>
+              .
+            </div>
 
-            {regStatus.text && (
-              <div className={`status-banner status-banner--${regStatus.type}`}>
-                {regStatus.text}
-              </div>
-            )}
-
-            <form className="modal-form" onSubmit={handleRegisterSubmit}>
-              <div className="inst-toggle" role="group" aria-label="Student institution">
-                <button
-                  type="button"
-                  className={`inst-toggle__btn ${
-                    regForm.institutionType === 'uceou' ? 'inst-toggle__btn--active' : ''
-                  }`}
-                  onClick={() =>
-                    setRegForm({ ...regForm, institutionType: 'uceou', collegeName: '' })
-                  }
-                >
-                  UCEOU Student
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedEvent.audienceScope === 'uceou_only'}
-                  className={`inst-toggle__btn ${
-                    regForm.institutionType === 'other_college'
-                      ? 'inst-toggle__btn--active'
-                      : ''
-                  }`}
-                  onClick={() =>
-                    setRegForm({ ...regForm, institutionType: 'other_college' })
-                  }
-                >
-                  {selectedEvent.audienceScope === 'uceou_only'
-                    ? 'Other College (UCEOU Only)'
-                    : 'Other College Student'}
-                </button>
-              </div>
-
-              {regForm.institutionType === 'other_college' && (
-                <label className="form-field">
-                  <span>College / University Name *</span>
-                  <input
-                    type="text"
-                    required
-                    value={regForm.collegeName}
-                    onChange={(e) => setRegForm({ ...regForm, collegeName: e.target.value })}
-                    placeholder="Enter your college or university name"
-                  />
-                </label>
-              )}
-
-              <label className="form-field">
-                <span>Full Name *</span>
-                <input
-                  type="text"
-                  required
-                  value={regForm.fullName}
-                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
-                  placeholder="Your full name"
-                />
-              </label>
-
-              <div className="form-row">
-                <label className="form-field">
-                  <span>
-                    {regForm.institutionType === 'uceou'
-                      ? 'UCEOU Roll Number *'
-                      : 'College Roll / ID Number *'}
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={regForm.rollNumber}
-                    onChange={(e) => setRegForm({ ...regForm, rollNumber: e.target.value })}
-                    placeholder={
-                      regForm.institutionType === 'uceou' ? 'e.g. 1005-23-733-001' : 'Student ID'
-                    }
-                  />
-                </label>
-
-                <label className="form-field">
-                  <span>Email *</span>
-                  <input
-                    type="email"
-                    required
-                    value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                    placeholder="you@example.com"
-                  />
-                </label>
-              </div>
-
-              <div className="form-row">
-                <label className="form-field">
-                  <span>Branch / Department *</span>
-                  <input
-                    type="text"
-                    required
-                    value={regForm.branch}
-                    onChange={(e) => setRegForm({ ...regForm, branch: e.target.value })}
-                    placeholder="e.g. CSE / ECE / IT"
-                  />
-                </label>
-
-                <label className="form-field">
-                  <span>Year of Study *</span>
-                  <select
-                    value={regForm.yearOfStudy}
-                    onChange={(e) => setRegForm({ ...regForm, yearOfStudy: e.target.value })}
-                  >
-                    <option value="1st Year">1st Year</option>
-                    <option value="2nd Year">2nd Year</option>
-                    <option value="3rd Year">3rd Year</option>
-                    <option value="4th Year">4th Year</option>
-                    <option value="PG / Other">PG / Other</option>
-                  </select>
-                </label>
-              </div>
-
-              {activeCollectFields.length > 0 && (
-                <div className="custom-fields-box">
-                  <div className="custom-fields-box__title">
-                    Additional Details (Configured by Tech Sec)
-                  </div>
-                  {activeCollectFields.map((field) => {
-                    const val = regForm.customResponses?.[field.key] || '';
-                    const setCustomVal = (nextVal) =>
-                      setRegForm((prev) => ({
-                        ...prev,
-                        customResponses: { ...prev.customResponses, [field.key]: nextVal },
-                      }));
-
-                    if (field.type === 'select' && field.options?.length > 0) {
-                      return (
-                        <label key={field.key} className="form-field">
-                          <span>
-                            {field.label} {field.required ? '*' : ''}
-                          </span>
-                          <select
-                            required={field.required}
-                            value={val}
-                            onChange={(e) => setCustomVal(e.target.value)}
-                          >
-                            <option value="">Select…</option>
-                            {field.options.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      );
-                    }
-
-                    return (
-                      <label key={field.key} className="form-field">
-                        <span>
-                          {field.label} {field.required ? '*' : ''}
-                        </span>
-                        <input
-                          type={field.type || 'text'}
-                          required={field.required}
-                          value={val}
-                          onChange={(e) => setCustomVal(e.target.value)}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="modal-form__actions">
-                <button type="button" className="btn btn--ghost" onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn--primary" disabled={submitting}>
-                  {submitting ? 'Submitting…' : 'Confirm Registration'}
-                </button>
-              </div>
-            </form>
+            <div className="modal-form__actions">
+              <button type="button" className="btn btn--primary" onClick={closeModal}>
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

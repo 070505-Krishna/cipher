@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
 import './Footer.css';
 
+const SOCIAL_LINKS = {
+  email: 'oucecipher@osmania.ac.in',
+  instagram: '', // Add Instagram profile URL later
+  linkedin: '', // Add LinkedIn profile URL later
+};
+
 export default function Footer() {
   return (
     <footer className="site-footer">
@@ -32,7 +38,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h3 className="site-footer__heading">Portal Pages</h3>
+          <h3 className="site-footer__heading">Explore</h3>
           <ul className="site-footer__list">
             <li><Link to="/">Home</Link></li>
             <li><Link to="/about">About &amp; Tracks</Link></li>
@@ -45,15 +51,14 @@ export default function Footer() {
         <div>
           <h3 className="site-footer__heading">Community</h3>
           <ul className="site-footer__list">
-            <li><Link to="/team">Leadership &amp; Faculty</Link></li>
+            <li><Link to="/team">Leadership &amp; Team</Link></li>
             <li><Link to="/resources">Learning Roadmap</Link></li>
-            <li><Link to="/portal">Committee &amp; Member Portals</Link></li>
             <li><Link to="/join">Join Cipher Club</Link></li>
           </ul>
         </div>
 
         <div>
-          <h3 className="site-footer__heading">Campus Base</h3>
+          <h3 className="site-footer__heading">Contact &amp; Campus</h3>
           <p className="site-footer__meta">
             Department of CSE / Student Clubs Wing
             <br />
@@ -61,6 +66,48 @@ export default function Footer() {
             <br />
             Hyderabad, Telangana
           </p>
+          <a
+            href={`mailto:${SOCIAL_LINKS.email}`}
+            className="site-footer__contact-link"
+          >
+            {SOCIAL_LINKS.email}
+          </a>
+          <div className="site-footer__socials">
+            {SOCIAL_LINKS.instagram ? (
+              <a
+                href={SOCIAL_LINKS.instagram}
+                target="_blank"
+                rel="noreferrer"
+                className="site-footer__social-chip"
+              >
+                Instagram ↗
+              </a>
+            ) : (
+              <span
+                className="site-footer__social-chip site-footer__social-chip--placeholder"
+                title="Instagram link coming soon"
+              >
+                Instagram · Soon
+              </span>
+            )}
+            {SOCIAL_LINKS.linkedin ? (
+              <a
+                href={SOCIAL_LINKS.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className="site-footer__social-chip"
+              >
+                LinkedIn ↗
+              </a>
+            ) : (
+              <span
+                className="site-footer__social-chip site-footer__social-chip--placeholder"
+                title="LinkedIn link coming soon"
+              >
+                LinkedIn · Soon
+              </span>
+            )}
+          </div>
           <span className="tag-pill tag-pill--crimson">ETHICAL · RESPONSIBLE · STUDENT-RUN</span>
         </div>
       </div>

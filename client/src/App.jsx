@@ -12,7 +12,6 @@ const GalleryPage = lazy(() => import('./pages/GalleryPage'));
 const TeamPage = lazy(() => import('./pages/TeamPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
 const JoinPage = lazy(() => import('./pages/JoinPage'));
-const PortalPage = lazy(() => import('./pages/PortalPage'));
 
 const THEME_STORAGE_KEY = 'cipher_theme';
 
@@ -43,7 +42,6 @@ function AnimatedRoutes() {
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/resources" element={<ResourcesPage />} />
-          <Route path="/portal" element={<PortalPage />} />
           <Route path="/join" element={<JoinPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>

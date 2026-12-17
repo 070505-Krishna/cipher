@@ -170,14 +170,14 @@ export default function JoinPage() {
                 </label>
 
                 <label className="form-field">
-                  <span>Portal Password * (min 6 chars)</span>
+                  <span>Account Password * (min 6 chars)</span>
                   <input
                     type="password"
                     required
                     minLength={6}
                     value={appForm.password}
                     onChange={(e) => setAppForm({ ...appForm, password: e.target.value })}
-                    placeholder="Create Member Portal password"
+                    placeholder="Create account password"
                   />
                 </label>
               </div>
@@ -314,12 +314,26 @@ export default function JoinPage() {
             </div>
 
             <div className="card campus-box">
-              <span className="card__mono-tag">CAMPUS CHAPTER</span>
+              <span className="card__mono-tag">CAMPUS CHAPTER &amp; CONTACT</span>
               <h3 className="card__title">UCEOU · Osmania University</h3>
               <p className="card__text">
                 University College of Engineering (Autonomous), Osmania University Campus,
                 Amberpet / Tarnaka, Hyderabad, Telangana.
               </p>
+              <p className="card__text" style={{ marginTop: '0.65rem' }}>
+                <strong>Email:</strong>{' '}
+                <a href="mailto:oucecipher@osmania.ac.in" style={{ textDecoration: 'underline' }}>
+                  oucecipher@osmania.ac.in
+                </a>
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+                <span className="tag-pill" title="Instagram link coming soon">
+                  Instagram · Coming Soon
+                </span>
+                <span className="tag-pill" title="LinkedIn link coming soon">
+                  LinkedIn · Coming Soon
+                </span>
+              </div>
             </div>
           </div>
         </div>

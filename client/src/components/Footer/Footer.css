@@ -92,6 +92,51 @@
   text-align: left;
 }
 
+.site-footer__contact-link {
+  display: inline-block;
+  margin-bottom: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-footer__contact-link:hover {
+  color: var(--accent-crimson);
+}
+
+.site-footer__socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.95rem;
+}
+
+.site-footer__social-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #f5f5f4;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.site-footer__social-chip:hover {
+  border-color: var(--accent-crimson);
+  color: #ffffff;
+}
+
+.site-footer__social-chip--placeholder {
+  color: #a8a29e;
+  cursor: default;
+}
+
 .site-footer__bottom {
   padding-top: 1.5rem;
   display: flex;

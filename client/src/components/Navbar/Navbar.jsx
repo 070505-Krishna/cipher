@@ -13,7 +13,6 @@ const DRAWER_NAV_ITEMS = [
   { to: '/about', label: 'About & Tracks', desc: 'Club mission, 6 wings & ethical charter' },
   { to: '/gallery', label: 'Gallery', desc: 'Event posters, campus labs & highlights' },
   { to: '/resources', label: 'Learning Resources', desc: 'Study roadmap & practice platforms' },
-  { to: '/portal', label: 'Executive & Member Portals', desc: 'Manage events, CTF, gallery & RSVPs' },
 ];
 
 export default function Navbar({ theme = 'light', onToggleTheme }) {
@@ -142,7 +141,7 @@ export default function Navbar({ theme = 'light', onToggleTheme }) {
             </div>
 
             <div>
-              <span className="nav-drawer__heading">Explore &amp; Portals</span>
+              <span className="nav-drawer__heading">Explore More</span>
               <div className="nav-drawer__grid">
                 {DRAWER_NAV_ITEMS.map((item) => (
                   <NavLink

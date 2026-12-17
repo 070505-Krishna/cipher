@@ -62,14 +62,9 @@ export default function GalleryPage() {
             </h1>
             <p className="page-lead">
               Snapshots from UCEOU workshops, Capture The Flag tournaments, College Fest cyber
-              activities, and campus sessions. Committee officers can publish new event photos via
-              the Committee Portal.
+              activities, and campus sessions.
             </p>
           </div>
-
-          <Link to="/portal" className="btn btn--ghost">
-            Manage Gallery →
-          </Link>
         </div>
       </section>
 
