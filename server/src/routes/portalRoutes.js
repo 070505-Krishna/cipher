@@ -311,64 +311,10 @@ router.post('/ctf/verify', publicWriteRateLimiter, async (req, res, next) => {
 
 /* ---------------- Member Application & Member Auth ---------------- */
 
-router.post('/members/apply', publicWriteRateLimiter, async (req, res, next) => {
-  try {
-    const {
-      fullName,
-      rollNumber,
-      branch,
-      yearOfStudy,
-      email,
-      password,
-      phone,
-      githubOrHandle,
-      preferredTrack,
-      experienceLevel,
-      motivation,
-    } = req.body || {};
-
-    if (
-      !fullName ||
-      !rollNumber ||
-      !branch ||
-      !yearOfStudy ||
-      !email ||
-      !password ||
-      !preferredTrack ||
-      !motivation
-    ) {
-      return res.status(400).json({ error: 'Please complete all required application fields including password.' });
-    }
-
-    if (String(password).length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
-    }
-
-    const application = await createMemberApplication({
-      fullName: String(fullName).trim(),
-      rollNumber: String(rollNumber).trim(),
-      branch: String(branch).trim(),
-      yearOfStudy: String(yearOfStudy).trim(),
-      email: String(email).trim().toLowerCase(),
-      password: String(password),
-      phone: String(phone || '').trim(),
-      githubOrHandle: String(githubOrHandle || '').trim(),
-      preferredTrack: String(preferredTrack).trim(),
-      experienceLevel: experienceLevel || 'Beginner',
-      motivation: String(motivation).trim(),
-    });
-
-    return res.status(201).json({
-      message:
-        'Application submitted! Sign in to the Member Portal using your Email/Roll No. and password.',
-      application,
-    });
-  } catch (error) {
-    if (error.statusCode) {
-      return res.status(error.statusCode).json({ error: error.message });
-    }
-    return next(error);
-  }
+router.post('/members/apply', publicWriteRateLimiter, (_req, res) => {
+  return res.status(503).json({
+    error: 'Student membership applications are currently closed and will open in the upcoming recruitment cycle.',
+  });
 });
 
 router.post('/member/login', loginRateLimiter, async (req, res, next) => {

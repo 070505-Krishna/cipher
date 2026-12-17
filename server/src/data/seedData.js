@@ -521,12 +521,6 @@ export const SEED_EXECUTIVE_PROFILES = [
     photoUrl: '/media/members/lalita-bhuvaneswari.jpg',
   },
   {
-    userId: 'vp2@ouce',
-    name: 'Sadiya Maheen Siddiqui',
-    role: 'Vice President',
-    photoUrl: '/media/members/sadiya-maheen-siddiqui.jpg',
-  },
-  {
     userId: 'gensec@ouce',
     name: 'Ch. Madhu',
     role: 'General Secretary',
@@ -537,18 +531,6 @@ export const SEED_EXECUTIVE_PROFILES = [
     name: 'P. Likhith Kumar',
     role: 'Technical Secretary',
     photoUrl: '/media/members/p-likhith-kumar.jpg',
-  },
-  {
-    userId: 'treasurer@ouce',
-    name: 'Chinthala Raghuveera',
-    role: 'Treasurer',
-    photoUrl: '/media/members/chinthala-raghuveera.jpg',
-  },
-  {
-    userId: 'faculty@ouce',
-    name: 'Faculty Coordinator',
-    role: 'Faculty Coordinator',
-    photoUrl: '',
   },
 ];
 
@@ -747,22 +729,6 @@ export const SEED_BLOGS = [
     content:
       'Cipher Club — OUCE was officially inaugurated on 17 December 2026 at the AV Lab, Main Building, University College of Engineering, Osmania University.\n\nHon\'ble Vice-Chancellor Sr. Prof. Kumar Molugaram graced the ceremony as Chief Patron alongside Principal and Faculty Advisor Prof. P. Chandra Shekar, Executive Committee office bearers, Steering Committee, and students across engineering branches.\n\nThe launch unveiled our six core security tracks — Web & API Exploitation, Cryptography, Reverse Engineering, Forensics & OSINT, Blue Team Defense, and Cloud/AI Security — along with the Dec 2026 to Jun 2027 academic roadmap.',
     tags: ['Inauguration', 'OUCE', 'Launch'],
-    published: true,
-    featured: true,
-  },
-  {
-    slug: 'hack-proof-your-future-workshop-preview',
-    title: 'Upcoming: Hack-Proof Your Future & One-Day Workshop (Dec 22)',
-    category: 'Club Update',
-    authorName: 'Technical Wing · OUCE',
-    authorRole: 'Cipher Club Technical Team',
-    dateLabel: '17 December 2026',
-    coverImage: '/media/industry-talk-poster.jpg',
-    summary:
-      'What to expect in our December 22 Industry Expert Interaction & One-Day Hands-On Workshop with Mr. KV Krishna Rao (Qualcomm) and Mr. Vasu Adunutula (Pragya Cyber Pvt. Ltd.).',
-    content:
-      'Following today\'s inauguration, Cipher Club hosts our first Industry Expert Interaction & One-Day Workshop on 22 December 2026 at AV Lab, OUCE.\n\nMr. KV Krishna Rao (Qualcomm) and Mr. Vasu Adunutula (Pragya Cyber Pvt. Ltd.) will share real-world insights on cybersecurity in the AI and Quantum era, career paths for engineering students, and practical offensive-defensive lab demonstrations.\n\nOpen to all colleges — keep an eye on the Events page to submit the Google Form registration once live.',
-    tags: ['Industry Talk', 'Workshop', 'AI Security'],
     published: true,
     featured: true,
   },

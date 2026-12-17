@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api';
 import './BlogPage.css';
 
-const BLOG_CATEGORIES = ['All', 'Event Report', 'Technical Writeup', 'Research', 'Club Update'];
+const BLOG_CATEGORIES = ['All', 'Event Report', 'Technical Writeup', 'Research'];
 
 export default function BlogPage() {
   const [posts, setPosts] = useState([]);

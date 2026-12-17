@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiRequest, DEFAULT_SITE_SETTINGS, getSiteSettingsCached } from '../lib/api';
 import './JoinPage.css';
 
@@ -24,10 +25,6 @@ const INITIAL_CONTACT = {
 };
 
 export default function JoinPage() {
-  const [appForm, setAppForm] = useState(INITIAL_APPLICATION);
-  const [appStatus, setAppStatus] = useState({ type: '', text: '' });
-  const [appBusy, setAppBusy] = useState(false);
-
   const [contactForm, setContactForm] = useState(INITIAL_CONTACT);
   const [contactStatus, setContactStatus] = useState({ type: '', text: '' });
   const [contactBusy, setContactBusy] = useState(false);
@@ -42,25 +39,6 @@ export default function JoinPage() {
       active = false;
     };
   }, []);
-
-  const handleApplicationSubmit = async (e) => {
-    e.preventDefault();
-    setAppBusy(true);
-    setAppStatus({ type: '', text: '' });
-
-    try {
-      const res = await apiRequest('/members/apply', {
-        method: 'POST',
-        body: JSON.stringify(appForm),
-      });
-      setAppStatus({ type: 'success', text: res.message });
-      setAppForm(INITIAL_APPLICATION);
-    } catch (err) {
-      setAppStatus({ type: 'error', text: err.message });
-    } finally {
-      setAppBusy(false);
-    }
-  };
 
   const handleContactSubmit = async (e) => {
     e.preventDefault();
@@ -103,166 +81,25 @@ export default function JoinPage() {
       <section className="section">
         <div className="container join-grid">
           <div className="card card--accent-top">
-            <span className="card__mono-tag">MEMBER ONBOARDING</span>
-            <h2 className="join-card-title">Student Membership Application</h2>
-
-            {appStatus.text && (
-              <div className={`status-banner status-banner--${appStatus.type}`}>
-                {appStatus.text}
-              </div>
-            )}
-
-            <form className="join-form" onSubmit={handleApplicationSubmit}>
-              <div className="join-row">
-                <label className="form-field">
-                  <span>Full Name *</span>
-                  <input
-                    type="text"
-                    required
-                    value={appForm.fullName}
-                    onChange={(e) => setAppForm({ ...appForm, fullName: e.target.value })}
-                    placeholder="Your full name"
-                  />
-                </label>
-
-                <label className="form-field">
-                  <span>UCEOU Roll Number *</span>
-                  <input
-                    type="text"
-                    required
-                    value={appForm.rollNumber}
-                    onChange={(e) => setAppForm({ ...appForm, rollNumber: e.target.value })}
-                    placeholder="e.g. 1005-23-733-001"
-                  />
-                </label>
-              </div>
-
-              <div className="join-row">
-                <label className="form-field">
-                  <span>Branch *</span>
-                  <select
-                    value={appForm.branch}
-                    onChange={(e) => setAppForm({ ...appForm, branch: e.target.value })}
-                  >
-                    <option value="CSE">CSE</option>
-                    <option value="CSE (AI&ML)">CSE (AI&amp;ML)</option>
-                    <option value="ECE">ECE</option>
-                    <option value="EEE">EEE</option>
-                    <option value="Mechanical">Mechanical</option>
-                    <option value="Civil">Civil</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </label>
-
-                <label className="form-field">
-                  <span>Year of Study *</span>
-                  <select
-                    value={appForm.yearOfStudy}
-                    onChange={(e) => setAppForm({ ...appForm, yearOfStudy: e.target.value })}
-                  >
-                    <option value="1st Year">1st Year</option>
-                    <option value="2nd Year">2nd Year</option>
-                    <option value="3rd Year">3rd Year</option>
-                    <option value="4th Year">4th Year</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="join-row">
-                <label className="form-field">
-                  <span>Email Address *</span>
-                  <input
-                    type="email"
-                    required
-                    value={appForm.email}
-                    onChange={(e) => setAppForm({ ...appForm, email: e.target.value })}
-                    placeholder="you@example.com"
-                  />
-                </label>
-
-                <label className="form-field">
-                  <span>Account Password * (min 6 chars)</span>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={appForm.password}
-                    onChange={(e) => setAppForm({ ...appForm, password: e.target.value })}
-                    placeholder="Create account password"
-                  />
-                </label>
-              </div>
-
-              <div className="join-row">
-                <label className="form-field">
-                  <span>Phone / WhatsApp (Optional)</span>
-                  <input
-                    type="tel"
-                    value={appForm.phone}
-                    onChange={(e) => setAppForm({ ...appForm, phone: e.target.value })}
-                    placeholder="+91 ..."
-                  />
-                </label>
-
-                <label className="form-field">
-                  <span>Preferred Security Wing *</span>
-                  <select
-                    value={appForm.preferredTrack}
-                    onChange={(e) => setAppForm({ ...appForm, preferredTrack: e.target.value })}
-                  >
-                    <option value="Web & API Exploitation">Web &amp; API Exploitation</option>
-                    <option value="Cryptography & Steganography">
-                      Cryptography &amp; Steganography
-                    </option>
-                    <option value="Reverse Engineering & Pwn">Reverse Engineering &amp; Pwn</option>
-                    <option value="Digital Forensics & OSINT">Digital Forensics &amp; OSINT</option>
-                    <option value="Blue Team & Network Defense">
-                      Blue Team &amp; Network Defense
-                    </option>
-                    <option value="Cloud & AI Security">Cloud &amp; AI Security</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="join-row">
-                <label className="form-field">
-                  <span>Current Experience *</span>
-                  <select
-                    value={appForm.experienceLevel}
-                    onChange={(e) => setAppForm({ ...appForm, experienceLevel: e.target.value })}
-                  >
-                    <option value="Beginner">Beginner (Starting Fresh)</option>
-                    <option value="Intermediate">Intermediate (Played Labs/CTFs)</option>
-                    <option value="Competitive">Competitive (Regular CTF Player)</option>
-                  </select>
-                </label>
-
-                <label className="form-field">
-                  <span>GitHub / TryHackMe / CTFtime Handle (Optional)</span>
-                  <input
-                    type="text"
-                    value={appForm.githubOrHandle}
-                    onChange={(e) => setAppForm({ ...appForm, githubOrHandle: e.target.value })}
-                    placeholder="https://github.com/username"
-                  />
-                </label>
-              </div>
-
-              <label className="form-field">
-                <span>Why do you want to join Cipher Club? *</span>
-                <textarea
-                  rows={4}
-                  required
-                  value={appForm.motivation}
-                  onChange={(e) => setAppForm({ ...appForm, motivation: e.target.value })}
-                  placeholder="Tell us what excites you about cybersecurity or what you want to build..."
-                />
-              </label>
-
-              <button type="submit" className="btn btn--primary" disabled={appBusy}>
-                {appBusy ? 'Submitting Application…' : 'Submit Membership Application'}
-              </button>
-            </form>
+            <span className="card__mono-tag">MEMBERSHIP APPLICATIONS · UPCOMING</span>
+            <h2 className="join-card-title">Student Membership Opening Soon</h2>
+            <p className="card__text">
+              New student membership recruitment for Cipher Club UCEOU is currently{' '}
+              <strong>closed / upcoming</strong>. Our next induction cycle will be announced on the
+              Events Calendar and official club channels soon.
+            </p>
+            <p className="card__text" style={{ marginTop: '0.85rem' }}>
+              In the meantime, everyone is welcome to explore our upcoming open workshops, CTFs,
+              and post-event reports, or reach out directly via the coordinator contact form.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '1.35rem' }}>
+              <Link to="/events" className="btn btn--primary">
+                View Events Calendar →
+              </Link>
+              <Link to="/blog" className="btn btn--ghost">
+                Read Blog &amp; Reports
+              </Link>
+            </div>
           </div>
 
           <div className="join-sidebar">

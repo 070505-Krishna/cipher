@@ -7,6 +7,7 @@ const siteSettingsSchema = new mongoose.Schema(
     instagramUrl: { type: String, default: '', trim: true },
     linkedinUrl: { type: String, default: '', trim: true },
     defaultRegistrationFormUrl: { type: String, default: '', trim: true },
+    seededDefaults: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

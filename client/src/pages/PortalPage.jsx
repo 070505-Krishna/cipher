@@ -10,8 +10,6 @@ const OFFICER_ROLES = [
   'Vice President',
   'General Secretary',
   'Technical Secretary',
-  'Treasurer',
-  'Faculty Coordinator',
 ];
 
 const EVENT_CATEGORIES = [
@@ -74,7 +72,7 @@ function toEditableEvent(ev) {
   };
 }
 
-const BLOG_CATEGORIES = ['Event Report', 'Technical Writeup', 'Research', 'Club Update'];
+const BLOG_CATEGORIES = ['Event Report', 'Technical Writeup', 'Research'];
 
 const EMPTY_BLOG_POST = {
   title: '',
@@ -626,14 +624,16 @@ export default function PortalPage() {
   };
 
   const handleDeleteGalleryItem = async (id) => {
+    setCommunityMsg('');
     try {
       await apiRequest(`/committee/gallery/${id}`, {
         method: 'DELETE',
         headers: committeeHeaders(),
       });
       setGalleryItems((prev) => prev.filter((g) => g._id !== id));
-    } catch {
-      // Ignore
+      setCommunityMsg('Photo removed from Gallery.');
+    } catch (err) {
+      setCommunityMsg(err.message);
     }
   };
 
@@ -863,8 +863,8 @@ export default function PortalPage() {
                 <span className="card__mono-tag">EXECUTIVE AUTHENTICATION</span>
                 <h2 className="portal-card-title">Executive ID &amp; Password Login</h2>
                 <p className="card__text portal-auth-sub">
-                  Sign in with your assigned Executive User ID (President, Vice Presidents, General
-                  Secretary, Technical Secretary, Treasurer, or Faculty Coordinator) and password.
+                  Sign in with one of the 4 authorized Executive User IDs (President, Vice
+                  President, General Secretary, or Technical Secretary) and password.
                 </p>
 
                 {committeeErr && (

@@ -122,7 +122,13 @@ export function isDbConnected() {
 export async function ensureSeededIfConnected() {
   if (!isDbConnected()) return;
 
-  const [eventCount, teamCount, annCount, resCount, galCount, ctfCount, execCount, blogCount, settingsCount] =
+  const existingSettings = await SiteSettings.findOne({ key: 'main' }).lean();
+  if (existingSettings?.seededDefaults) {
+    // Already seeded once: never re-insert items that admins intentionally deleted
+    return;
+  }
+
+  const [eventCount, teamCount, annCount, resCount, galCount, ctfCount, execCount, blogCount] =
     await Promise.all([
       Event.countDocuments(),
       TeamMember.countDocuments(),
@@ -132,7 +138,6 @@ export async function ensureSeededIfConnected() {
       CtfChallenge.countDocuments(),
       ExecutiveAccount.countDocuments(),
       BlogPost.countDocuments(),
-      SiteSettings.countDocuments(),
     ]);
 
   if (eventCount === 0) await Event.insertMany(SEED_EVENTS);
@@ -143,7 +148,15 @@ export async function ensureSeededIfConnected() {
   if (ctfCount === 0) await CtfChallenge.insertMany(SEED_CTF_CHALLENGES);
   if (execCount === 0) await ExecutiveAccount.insertMany(buildSeedExecutives());
   if (blogCount === 0 && SEED_BLOGS.length > 0) await BlogPost.insertMany(SEED_BLOGS);
-  if (settingsCount === 0) await SiteSettings.create(SEED_SITE_SETTINGS);
+
+  await SiteSettings.findOneAndUpdate(
+    { key: 'main' },
+    {
+      $setOnInsert: { ...SEED_SITE_SETTINGS },
+      $set: { seededDefaults: true },
+    },
+    { upsert: true }
+  );
 }
 
 export function recordAuditEntry(actor, action, target) {
@@ -1270,7 +1283,7 @@ export async function createBlogPost(payload) {
   const doc = {
     slug,
     title,
-    category: ['Event Report', 'Technical Writeup', 'Research', 'Club Update'].includes(
+    category: ['Event Report', 'Technical Writeup', 'Research'].includes(
       payload.category
     )
       ? payload.category

@@ -6,7 +6,7 @@ const blogPostSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     category: {
       type: String,
-      enum: ['Event Report', 'Technical Writeup', 'Research', 'Club Update'],
+      enum: ['Event Report', 'Technical Writeup', 'Research'],
       default: 'Event Report',
     },
     authorName: { type: String, default: 'Cipher Club Editorial' },
