@@ -1065,7 +1065,19 @@ function sanitizeEventPayload(body, isCreate = false) {
     if (Number.isFinite(parsed) && parsed > 0) out.seatsTotal = Math.round(parsed);
   }
   if (body.registrationUrl !== undefined) {
-    out.registrationUrl = sanitizeUrl(body.registrationUrl, { allowRelative: false });
+    const rawReg = String(body.registrationUrl || '').trim();
+    if (!rawReg) {
+      out.registrationUrl = '';
+    } else {
+      const cleaned = sanitizeUrl(rawReg, { allowRelative: false });
+      if (!cleaned) {
+        throw Object.assign(
+          new Error('Invalid Google Form URL. Paste a valid link starting with https:// (e.g. https://forms.gle/...).'),
+          { statusCode: 400 }
+        );
+      }
+      out.registrationUrl = cleaned;
+    }
   }
   if (Array.isArray(body.collectFields)) {
     out.collectFields = body.collectFields.map((f) => ({
@@ -1201,16 +1213,26 @@ export async function updateSiteSettings(payload) {
     }
     patch.contactEmail = email || SEED_SITE_SETTINGS.contactEmail;
   }
-  if (payload.instagramUrl !== undefined) {
-    patch.instagramUrl = sanitizeUrl(payload.instagramUrl, { allowRelative: false });
-  }
-  if (payload.linkedinUrl !== undefined) {
-    patch.linkedinUrl = sanitizeUrl(payload.linkedinUrl, { allowRelative: false });
-  }
-  if (payload.defaultRegistrationFormUrl !== undefined) {
-    patch.defaultRegistrationFormUrl = sanitizeUrl(payload.defaultRegistrationFormUrl, {
-      allowRelative: false,
-    });
+  for (const [field, label] of [
+    ['instagramUrl', 'Instagram URL'],
+    ['linkedinUrl', 'LinkedIn URL'],
+    ['defaultRegistrationFormUrl', 'Default Google Form URL'],
+  ]) {
+    if (payload[field] !== undefined) {
+      const raw = String(payload[field] || '').trim();
+      if (!raw) {
+        patch[field] = '';
+      } else {
+        const cleaned = sanitizeUrl(raw, { allowRelative: false });
+        if (!cleaned) {
+          throw Object.assign(
+            new Error(`Invalid ${label}. Paste a valid link starting with https://.`),
+            { statusCode: 400 }
+          );
+        }
+        patch[field] = cleaned;
+      }
+    }
   }
 
   if (isDbConnected()) {

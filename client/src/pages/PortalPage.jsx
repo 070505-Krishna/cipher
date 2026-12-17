@@ -1224,6 +1224,23 @@ export default function PortalPage() {
                           }
                           placeholder="https://docs.google.com/forms/... or forms.gle/..."
                         />
+                        {eventDraft.status === 'past' && (
+                          <span className="portal-mini-meta">
+                            Status is Past/Done — set Status to Upcoming for Register button to appear.
+                          </span>
+                        )}
+                        {!isCreatingEvent &&
+                          (() => {
+                            const savedUrl = events.find((e) => e.slug === editingSlug)?.registrationUrl;
+                            return savedUrl ? (
+                              <span className="portal-mini-meta">
+                                Live in DB:{' '}
+                                <a href={savedUrl} target="_blank" rel="noreferrer" className="portal-link">
+                                  {savedUrl} ↗
+                                </a>
+                              </span>
+                            ) : null;
+                          })()}
                       </label>
                     </div>
 

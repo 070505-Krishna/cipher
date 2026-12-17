@@ -19,8 +19,15 @@ export function sanitizeUrl(rawUrl, { allowRelative = true, allowDataImage = fal
   if (allowDataImage && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
     return val;
   }
-  // Auto-add https:// if user pasted a domain URL without protocol (e.g. forms.gle/abc)
-  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(val) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$|\?|#)/.test(val)) {
+  // If pasted with accidental surrounding label/whitespace (e.g. "Link: https://forms.gle/abc"), extract the https URL
+  const embeddedHttp = val.match(/https?:\/\/[^\s"'<>]+/i);
+  if (embeddedHttp) {
+    val = embeddedHttp[0];
+  } else if (
+    !/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(val) &&
+    /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$|\?|#)/.test(val)
+  ) {
+    // Auto-add https:// if user pasted a domain URL without protocol (e.g. forms.gle/abc)
     val = `https://${val}`;
   }
   try {
