@@ -8,6 +8,10 @@ const executiveAccountSchema = new mongoose.Schema(
     photoUrl: { type: String, default: '' },
     passwordHash: { type: String, required: true },
     active: { type: Boolean, default: true },
+    mustChangePassword: { type: Boolean, default: false },
+    tokenVersion: { type: Number, default: 0 },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
   },
   { timestamps: true }
 );

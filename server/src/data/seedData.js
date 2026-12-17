@@ -510,25 +510,21 @@ export const SEED_TEAM = [
 
 export const SEED_EXECUTIVE_PROFILES = [
   {
-    userId: 'president@ouce',
     name: 'Nisha Baheti',
     role: 'President',
     photoUrl: '/media/members/nisha-baheti.jpg',
   },
   {
-    userId: 'vp1@ouce',
     name: 'D. Sri Lalita Bhuvaneswari',
     role: 'Vice President',
     photoUrl: '/media/members/lalita-bhuvaneswari.jpg',
   },
   {
-    userId: 'gensec@ouce',
     name: 'Ch. Madhu',
     role: 'General Secretary',
     photoUrl: '/media/members/madhu.jpg',
   },
   {
-    userId: 'techsec@ouce',
     name: 'P. Likhith Kumar',
     role: 'Technical Secretary',
     photoUrl: '/media/members/p-likhith-kumar.jpg',

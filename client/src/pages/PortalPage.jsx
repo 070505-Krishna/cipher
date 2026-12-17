@@ -10,6 +10,9 @@ const OFFICER_ROLES = [
   'Vice President',
   'General Secretary',
   'Technical Secretary',
+  'Treasurer',
+  'Technical Head',
+  'Student Coordinator',
 ];
 
 const EVENT_CATEGORIES = [
@@ -161,6 +164,10 @@ export default function PortalPage() {
     currentPassword: '',
     newPassword: '',
   });
+  const [ownUserIdDraft, setOwnUserIdDraft] = useState({
+    currentPassword: '',
+    newUserId: '',
+  });
   const [accountMsg, setAccountMsg] = useState({ type: '', text: '' });
   const [communityMsg, setCommunityMsg] = useState('');
   const [blogPosts, setBlogPosts] = useState([]);
@@ -186,20 +193,33 @@ export default function PortalPage() {
 
   const loadCommitteeData = useCallback(async (tokenVal) => {
     const headers = { Authorization: `Bearer ${tokenVal}` };
-    const [meRes, regsRes, appsRes, teamRes, annRes, galRes, ctfRes, accRes, blogRes, settingsRes] =
+    const meRes = await apiRequest('/committee/me', { headers });
+    const currentOfficer = meRes.officer;
+    setOfficer(currentOfficer);
+
+    if (currentOfficer?.mustChangePassword) {
+      return;
+    }
+
+    const role = currentOfficer?.role || '';
+    const isPresident = role === 'President';
+    const canEvents = ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(role);
+    const canApps = ['President', 'Vice President', 'General Secretary'].includes(role);
+    const canCtf = ['President', 'Vice President', 'Technical Secretary', 'Technical Head'].includes(role);
+    const canBlogs = ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(role);
+
+    const [regsRes, appsRes, teamRes, annRes, galRes, ctfRes, accRes, blogRes, settingsRes] =
       await Promise.all([
-        apiRequest('/committee/me', { headers }),
-        apiRequest('/committee/registrations', { headers }),
-        apiRequest('/committee/applications', { headers }),
+        canEvents ? apiRequest('/committee/registrations', { headers }) : Promise.resolve({ registrations: [] }),
+        canApps ? apiRequest('/committee/applications', { headers }) : Promise.resolve({ applications: [] }),
         apiRequest('/team'),
         apiRequest('/announcements'),
         apiRequest('/gallery'),
-        apiRequest('/committee/ctf', { headers }),
-        apiRequest('/committee/accounts', { headers }),
-        apiRequest('/committee/blogs', { headers }),
+        canCtf ? apiRequest('/committee/ctf', { headers }) : Promise.resolve({ challenges: [] }),
+        isPresident ? apiRequest('/committee/accounts', { headers }) : Promise.resolve({ accounts: [], auditLog: [] }),
+        canBlogs ? apiRequest('/committee/blogs', { headers }) : Promise.resolve({ posts: [] }),
         apiRequest('/settings'),
       ]);
-    setOfficer(meRes.officer);
     setRegistrations(regsRes.registrations || []);
     setApplications(appsRes.applications || []);
     setTeamMembers(teamRes.members || []);
@@ -210,6 +230,11 @@ export default function PortalPage() {
     setAuditLog(accRes.auditLog || []);
     setBlogPosts(blogRes.posts || []);
     setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...(settingsRes.settings || {}) });
+    if (!canEvents) {
+      if (canCtf) setCommitteeTab('ctf');
+      else if (role === 'Student Coordinator') setCommitteeTab('gallery');
+      else setCommitteeTab('accounts');
+    }
   }, []);
 
   // Restore saved Executive Bearer session
@@ -244,7 +269,9 @@ export default function PortalPage() {
       setCommitteeToken(res.token);
       setOfficer(res.officer);
       sessionStorage.setItem(COMMITTEE_TOKEN_KEY, res.token);
-      await loadCommitteeData(res.token);
+      if (!res.officer?.mustChangePassword) {
+        await loadCommitteeData(res.token);
+      }
     } catch (err) {
       setCommitteeErr(err.message);
     }
@@ -669,7 +696,7 @@ export default function PortalPage() {
         body: JSON.stringify(newExecDraft),
       });
       setExecAccounts((prev) => [...prev, res.account]);
-      setNewExecDraft({ userId: '', name: '', role: 'Technical Head', password: '' });
+      setNewExecDraft({ userId: '', name: '', role: 'Vice President', password: '' });
       setAccountMsg({ type: 'success', text: res.message });
     } catch (err) {
       setAccountMsg({ type: 'error', text: err.message });
@@ -696,12 +723,46 @@ export default function PortalPage() {
     e.preventDefault();
     setAccountMsg({ type: '', text: '' });
     try {
+      const wasForced = Boolean(officer?.mustChangePassword);
       const res = await apiRequest('/committee/change-password', {
         method: 'POST',
         headers: committeeHeaders(),
         body: JSON.stringify(ownPassDraft),
       });
+      if (res.token) {
+        setCommitteeToken(res.token);
+        sessionStorage.setItem(COMMITTEE_TOKEN_KEY, res.token);
+      }
+      if (res.officer) {
+        setOfficer(res.officer);
+      }
       setOwnPassDraft({ currentPassword: '', newPassword: '' });
+      setAccountMsg({ type: 'success', text: res.message });
+      if (wasForced && res.token) {
+        await loadCommitteeData(res.token);
+      }
+    } catch (err) {
+      setAccountMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleChangeOwnUserId = async (e) => {
+    e.preventDefault();
+    setAccountMsg({ type: '', text: '' });
+    try {
+      const res = await apiRequest('/committee/change-userid', {
+        method: 'POST',
+        headers: committeeHeaders(),
+        body: JSON.stringify(ownUserIdDraft),
+      });
+      if (res.token) {
+        setCommitteeToken(res.token);
+        sessionStorage.setItem(COMMITTEE_TOKEN_KEY, res.token);
+      }
+      if (res.officer) {
+        setOfficer(res.officer);
+      }
+      setOwnUserIdDraft({ currentPassword: '', newUserId: '' });
       setAccountMsg({ type: 'success', text: res.message });
     } catch (err) {
       setAccountMsg({ type: 'error', text: err.message });
@@ -889,8 +950,7 @@ export default function PortalPage() {
                 <span className="card__mono-tag">EXECUTIVE AUTHENTICATION</span>
                 <h2 className="portal-card-title">Executive ID &amp; Password Login</h2>
                 <p className="card__text portal-auth-sub">
-                  Sign in with one of the 4 authorized Executive User IDs (President, Vice
-                  President, General Secretary, or Technical Secretary) and password.
+                  Sign in with your assigned Executive User ID and password.
                 </p>
 
                 {committeeErr && (
@@ -903,11 +963,12 @@ export default function PortalPage() {
                     <input
                       type="text"
                       required
+                      autoComplete="username"
                       value={committeeAuth.userId}
                       onChange={(e) =>
                         setCommitteeAuth({ ...committeeAuth, userId: e.target.value })
                       }
-                      placeholder="e.g. president@ouce or techsec@ouce"
+                      placeholder="Enter your assigned Executive ID"
                     />
                   </label>
 
@@ -994,6 +1055,58 @@ export default function PortalPage() {
                 </button>
               </div>
 
+              {officer.mustChangePassword ? (
+                <form className="card card--accent-top" onSubmit={handleChangeOwnPassword}>
+                  <span className="card__mono-tag">SECURITY ACTION REQUIRED</span>
+                  <h3 className="portal-sub-title">
+                    Change Your Temporary Password to Unlock Portal Access
+                  </h3>
+                  <p className="card__text" style={{ marginBottom: '1rem' }}>
+                    For account security, all portal operations are blocked until you replace your
+                    initial password with a strong personal password (min 10 characters, using at
+                    least 3 of uppercase, lowercase, numbers, or symbols).
+                  </p>
+                  {accountMsg.text && (
+                    <div className={`status-banner status-banner--${accountMsg.type}`}>
+                      {accountMsg.text}
+                    </div>
+                  )}
+                  <div className="portal-form">
+                    <label className="form-field">
+                      <span>Current Temporary Password *</span>
+                      <input
+                        type="password"
+                        required
+                        autoComplete="current-password"
+                        value={ownPassDraft.currentPassword}
+                        onChange={(e) =>
+                          setOwnPassDraft({
+                            ...ownPassDraft,
+                            currentPassword: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>New Personal Password * (min 10 chars)</span>
+                      <input
+                        type="password"
+                        required
+                        minLength={10}
+                        autoComplete="new-password"
+                        value={ownPassDraft.newPassword}
+                        onChange={(e) =>
+                          setOwnPassDraft({ ...ownPassDraft, newPassword: e.target.value })
+                        }
+                      />
+                    </label>
+                    <button type="submit" className="btn btn--primary">
+                      Set New Password &amp; Continue
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
               <div className="kpi-strip">
                 <div className="card kpi-card">
                   <span className="kpi-card__val">{events.length}</span>
@@ -1015,15 +1128,49 @@ export default function PortalPage() {
 
               <div className="filter-bar" role="tablist" aria-label="Executive sections">
                 {[
-                  { id: 'events', label: 'Events & Calendar' },
-                  { id: 'blog', label: `Blog & Reports (${blogPosts.length})` },
-                  { id: 'gallery', label: `Gallery (${galleryItems.length})` },
-                  { id: 'ctf', label: `CTFs (${ctfChallenges.length})` },
-                  { id: 'applications', label: `Applications (${applications.length})` },
-                  { id: 'community', label: 'Notices & Team' },
-                  { id: 'settings', label: 'Site & Social Links' },
-                  { id: 'accounts', label: 'IDs, Passwords & Audit' },
-                ].map((tab) => (
+                  {
+                    id: 'events',
+                    label: 'Events & Calendar',
+                    allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(officer.role),
+                  },
+                  {
+                    id: 'blog',
+                    label: `Blog & Reports (${blogPosts.length})`,
+                    allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(officer.role),
+                  },
+                  {
+                    id: 'gallery',
+                    label: `Gallery (${galleryItems.length})`,
+                    allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary', 'Student Coordinator'].includes(officer.role),
+                  },
+                  {
+                    id: 'ctf',
+                    label: `CTFs (${ctfChallenges.length})`,
+                    allowed: ['President', 'Vice President', 'Technical Secretary', 'Technical Head'].includes(officer.role),
+                  },
+                  {
+                    id: 'applications',
+                    label: `Applications (${applications.length})`,
+                    allowed: ['President', 'Vice President', 'General Secretary'].includes(officer.role),
+                  },
+                  {
+                    id: 'community',
+                    label: 'Notices & Team',
+                    allowed: ['President', 'Vice President', 'General Secretary'].includes(officer.role),
+                  },
+                  {
+                    id: 'settings',
+                    label: 'Site & Social Links',
+                    allowed: ['President', 'Vice President'].includes(officer.role),
+                  },
+                  {
+                    id: 'accounts',
+                    label: officer.role === 'President' ? 'IDs, Passwords & Audit' : 'My Account & Security',
+                    allowed: true,
+                  },
+                ]
+                  .filter((tab) => tab.allowed)
+                  .map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
@@ -2297,8 +2444,9 @@ export default function PortalPage() {
               {committeeTab === 'accounts' && (
                 <div className="portal-two-col">
                   <div className="portal-stack">
+                    {officer.role === 'President' && (
                     <form className="card card--accent-top" onSubmit={handleCreateExecutiveAccount}>
-                      <span className="card__mono-tag">EXECUTIVE ACCOUNTS</span>
+                      <span className="card__mono-tag">EXECUTIVE ACCOUNTS (PRESIDENT ONLY)</span>
                       <h3 className="portal-sub-title">Create Executive ID &amp; Password</h3>
                       {accountMsg.text && (
                         <div className={`status-banner status-banner--${accountMsg.type}`}>
@@ -2308,7 +2456,7 @@ export default function PortalPage() {
                       <div className="portal-form">
                         <div className="portal-two-col">
                           <label className="form-field">
-                            <span>User ID *</span>
+                            <span>User ID * (non-guessable)</span>
                             <input
                               type="text"
                               required
@@ -2316,7 +2464,7 @@ export default function PortalPage() {
                               onChange={(e) =>
                                 setNewExecDraft({ ...newExecDraft, userId: e.target.value })
                               }
-                              placeholder="e.g. ctflead@ouce"
+                              placeholder="e.g. handle.x9k2@ouce"
                             />
                           </label>
                           <label className="form-field">
@@ -2348,11 +2496,11 @@ export default function PortalPage() {
                             </select>
                           </label>
                           <label className="form-field">
-                            <span>Password * (min 6 chars)</span>
+                            <span>Temporary Password * (min 10 chars)</span>
                             <input
                               type="password"
                               required
-                              minLength={6}
+                              minLength={10}
                               value={newExecDraft.password}
                               onChange={(e) =>
                                 setNewExecDraft({ ...newExecDraft, password: e.target.value })
@@ -2365,16 +2513,23 @@ export default function PortalPage() {
                         </button>
                       </div>
                     </form>
+                    )}
 
                     <form className="card" onSubmit={handleChangeOwnPassword}>
                       <span className="card__mono-tag">MY CREDENTIALS</span>
                       <h3 className="portal-sub-title">Change My Password ({officer.userId})</h3>
+                      {officer.role !== 'President' && accountMsg.text && (
+                        <div className={`status-banner status-banner--${accountMsg.type}`}>
+                          {accountMsg.text}
+                        </div>
+                      )}
                       <div className="portal-form">
                         <label className="form-field">
                           <span>Current Password *</span>
                           <input
                             type="password"
                             required
+                            autoComplete="current-password"
                             value={ownPassDraft.currentPassword}
                             onChange={(e) =>
                               setOwnPassDraft({
@@ -2385,11 +2540,12 @@ export default function PortalPage() {
                           />
                         </label>
                         <label className="form-field">
-                          <span>New Password * (min 6 chars)</span>
+                          <span>New Password * (min 10 chars, mixed case + digit/symbol)</span>
                           <input
                             type="password"
                             required
-                            minLength={6}
+                            minLength={10}
+                            autoComplete="new-password"
                             value={ownPassDraft.newPassword}
                             onChange={(e) =>
                               setOwnPassDraft({ ...ownPassDraft, newPassword: e.target.value })
@@ -2401,8 +2557,47 @@ export default function PortalPage() {
                         </button>
                       </div>
                     </form>
+
+                    <form className="card" onSubmit={handleChangeOwnUserId}>
+                      <span className="card__mono-tag">USERNAME PRIVACY</span>
+                      <h3 className="portal-sub-title">Change My Executive User ID</h3>
+                      <div className="portal-form">
+                        <label className="form-field">
+                          <span>New Non-Guessable User ID *</span>
+                          <input
+                            type="text"
+                            required
+                            minLength={3}
+                            value={ownUserIdDraft.newUserId}
+                            onChange={(e) =>
+                              setOwnUserIdDraft({ ...ownUserIdDraft, newUserId: e.target.value })
+                            }
+                            placeholder="e.g. cipher.k9m4@ouce"
+                          />
+                        </label>
+                        <label className="form-field">
+                          <span>Current Password *</span>
+                          <input
+                            type="password"
+                            required
+                            autoComplete="current-password"
+                            value={ownUserIdDraft.currentPassword}
+                            onChange={(e) =>
+                              setOwnUserIdDraft({
+                                ...ownUserIdDraft,
+                                currentPassword: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <button type="submit" className="btn btn--dark">
+                          Update User ID
+                        </button>
+                      </div>
+                    </form>
                   </div>
 
+                  {officer.role === 'President' && (
                   <div className="portal-stack">
                     <div className="card">
                       <span className="card__mono-tag">ACTIVE EXECUTIVE ROSTER</span>
@@ -2435,6 +2630,7 @@ export default function PortalPage() {
                                 <div className="portal-mini-meta">
                                   ID: <code>{acc.userId}</code> ·{' '}
                                   {acc.active ? 'Active' : 'Disabled'}
+                                  {acc.mustChangePassword ? ' · Password Reset Pending' : ''}
                                 </div>
                               </div>
                             </div>
@@ -2451,18 +2647,20 @@ export default function PortalPage() {
                     </div>
 
                     <div className="card">
-                      <span className="card__mono-tag">ACTIVITY TRAIL</span>
-                      <h3 className="portal-sub-title">Executive Audit Log</h3>
+                      <span className="card__mono-tag">PERSISTENT SECURITY TRAIL</span>
+                      <h3 className="portal-sub-title">Executive &amp; Auth Audit Log</h3>
                       {auditLog.length === 0 ? (
-                        <p className="card__text">No executive changes recorded yet.</p>
+                        <p className="card__text">No security or audit events recorded yet.</p>
                       ) : (
                         <div className="portal-list">
-                          {auditLog.slice(0, 12).map((entry) => (
+                          {auditLog.slice(0, 25).map((entry) => (
                             <div key={entry.id} className="portal-list-item">
                               <div>
-                                <strong>{entry.action}</strong>: {entry.target}
+                                <strong>{entry.action}</strong>
+                                {entry.target ? `: ${entry.target}` : ''}
                                 <div className="portal-mini-meta">
-                                  {entry.actor} ·{' '}
+                                  {entry.actor} · {entry.outcome || 'success'} · IP:{' '}
+                                  <code>{entry.ip || 'unknown'}</code> ·{' '}
                                   {new Date(entry.timestamp).toLocaleString('en-IN')}
                                 </div>
                               </div>
@@ -2472,7 +2670,10 @@ export default function PortalPage() {
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
+              )}
+                </>
               )}
             </div>
           )}

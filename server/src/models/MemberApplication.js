@@ -17,6 +17,9 @@ const memberApplicationSchema = new mongoose.Schema(
     },
     motivation: { type: String, required: true, trim: true },
     passwordHash: { type: String, default: '' },
+    tokenVersion: { type: Number, default: 0 },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
     status: {
       type: String,
       enum: ['pending', 'reviewed', 'accepted'],
