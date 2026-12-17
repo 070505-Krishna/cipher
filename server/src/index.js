@@ -54,8 +54,17 @@ app.use('/api', portalRoutes);
 
 // Serve built React frontend in production / unified server deployments
 if (fs.existsSync(CLIENT_DIST_PATH)) {
-  app.use(express.static(CLIENT_DIST_PATH));
+  app.use(
+    express.static(CLIENT_DIST_PATH, {
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
   app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(CLIENT_DIST_PATH, 'index.html'));
   });
 }

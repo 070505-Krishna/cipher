@@ -99,6 +99,7 @@ export const SEED_EVENTS = [
     dateLabel: 'December 2026',
     timeLabel: '9:30 AM – 4:30 PM IST (1-Day Workshop)',
     venue: 'AV Lab, Main Building, OUCE',
+    registrationUrl: 'https://forms.gle/Dvvr1ZdhjgyDwGHi9',
     summary:
       '"Hack-Proof Your Future: Cyber Basics for the AI & Quantum Age" — Industry expert talk + newly added one-day hands-on workshop with Mr. KV Krishna Rao (Qualcomm) and Mr. Vasu Adunutula (Pragya Cyber Pvt. Ltd.).',
     activities: [
