@@ -73,6 +73,7 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
+  const [pendingNoticeSlug, setPendingNoticeSlug] = useState('');
   const [stickyNotes, setStickyNotes] = useState(() => {
     try {
       const saved = localStorage.getItem('cipher_calendar_sticky_notes');
@@ -165,7 +166,9 @@ export default function EventsPage() {
     const formUrl = getEventFormUrl(ev);
     if (formUrl) {
       window.open(formUrl, '_blank', 'noopener,noreferrer');
+      return;
     }
+    setPendingNoticeSlug(ev?.slug || '');
   };
 
   return (
@@ -535,26 +538,37 @@ export default function EventsPage() {
                       ))}
                     </div>
 
-                    {(activeCalendarEvent.status === 'past' ||
-                      getEventFormUrl(activeCalendarEvent)) && (
-                      <div className="event-card__footer">
-                        <span className="event-card__seats">
-                          {activeCalendarEvent.status === 'past'
-                            ? 'Completed Event'
-                            : 'Registration Open'}
-                        </span>
-                        {getEventFormUrl(activeCalendarEvent) && (
-                          <a
-                            href={getEventFormUrl(activeCalendarEvent)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn btn--primary"
-                          >
-                            Register ↗
-                          </a>
-                        )}
-                      </div>
-                    )}
+                    <div className="event-card__footer">
+                      <span className="event-card__seats">
+                        {activeCalendarEvent.status === 'past'
+                          ? 'Completed Event'
+                          : getEventFormUrl(activeCalendarEvent)
+                          ? 'Registration Open'
+                          : pendingNoticeSlug === activeCalendarEvent.slug
+                          ? 'Google Form link coming soon'
+                          : 'Event Registration'}
+                      </span>
+                      {activeCalendarEvent.status === 'past' ? (
+                        <span className="tag-pill">Completed</span>
+                      ) : getEventFormUrl(activeCalendarEvent) ? (
+                        <a
+                          href={getEventFormUrl(activeCalendarEvent)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn--primary"
+                        >
+                          Register ↗
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => handleRegisterClick(activeCalendarEvent)}
+                        >
+                          Register
+                        </button>
+                      )}
+                    </div>
                   </article>
                 </div>
               )}
@@ -617,7 +631,9 @@ export default function EventsPage() {
                             </ul>
                           </td>
                           <td>
-                            {getEventFormUrl(ev) ? (
+                            {ev.status === 'past' ? (
+                              <span className="tag-pill">Completed</span>
+                            ) : getEventFormUrl(ev) ? (
                               <a
                                 href={getEventFormUrl(ev)}
                                 target="_blank"
@@ -626,10 +642,19 @@ export default function EventsPage() {
                               >
                                 Register ↗
                               </a>
-                            ) : ev.status === 'past' ? (
-                              <span className="tag-pill">Completed</span>
                             ) : (
-                              <span className="portal-mini-meta">—</span>
+                              <button
+                                type="button"
+                                className="btn btn--ghost activity-table__btn"
+                                onClick={() => handleRegisterClick(ev)}
+                                title={
+                                  pendingNoticeSlug === ev.slug
+                                    ? 'Google Form link coming soon'
+                                    : 'Register'
+                                }
+                              >
+                                {pendingNoticeSlug === ev.slug ? 'Link Soon' : 'Register'}
+                              </button>
                             )}
                           </td>
                         </tr>
@@ -705,25 +730,37 @@ export default function EventsPage() {
                           </div>
                         </div>
 
-                        {(isPast || getEventFormUrl(ev)) && (
-                          <div className="event-card__footer">
-                            <span className="event-card__seats">
-                              {isPast ? 'Completed Event' : 'Registration Open'}
-                            </span>
-                            {!isPast && getEventFormUrl(ev) ? (
-                              <a
-                                href={getEventFormUrl(ev)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn btn--primary"
-                              >
-                                Register ↗
-                              </a>
-                            ) : (
-                              <span className="tag-pill">Archived</span>
-                            )}
-                          </div>
-                        )}
+                        <div className="event-card__footer">
+                          <span className="event-card__seats">
+                            {isPast
+                              ? 'Completed Event'
+                              : getEventFormUrl(ev)
+                              ? 'Registration Open'
+                              : pendingNoticeSlug === ev.slug
+                              ? 'Google Form link coming soon'
+                              : 'Event Registration'}
+                          </span>
+                          {isPast ? (
+                            <span className="tag-pill">Archived</span>
+                          ) : getEventFormUrl(ev) ? (
+                            <a
+                              href={getEventFormUrl(ev)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn--primary"
+                            >
+                              Register ↗
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn--primary"
+                              onClick={() => handleRegisterClick(ev)}
+                            >
+                              Register
+                            </button>
+                          )}
+                        </div>
                       </article>
                     );
                   })}
