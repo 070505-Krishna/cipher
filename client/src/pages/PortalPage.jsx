@@ -175,10 +175,11 @@ export default function PortalPage() {
         const list = d.events || [];
         setEvents(list);
         if (list.length > 0) {
+          const defaultEv = list.find((ev) => ev.status !== 'past') || list[0];
           setEditingSlug((prev) => {
             if (prev) return prev;
-            setEventDraft(toEditableEvent(list[0]));
-            return list[0].slug;
+            setEventDraft(toEditableEvent(defaultEv));
+            return defaultEv.slug;
           });
         }
       })
@@ -375,6 +376,11 @@ export default function PortalPage() {
         });
       }
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('sign-in')) {
+        handleCommitteeLogout();
+        setCommitteeErr('Your session expired. Please sign in again to save changes.');
+        return;
+      }
       setEventSaveMsg({ type: 'error', text: err.message });
     }
   };
@@ -396,6 +402,11 @@ export default function PortalPage() {
         text: `Marked "${ev.title}" as ${nextStatus === 'past' ? 'Done / Past' : 'Upcoming'}.`,
       });
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('sign-in')) {
+        handleCommitteeLogout();
+        setCommitteeErr('Your session expired. Please sign in again to save changes.');
+        return;
+      }
       setEventSaveMsg({ type: 'error', text: err.message });
     }
   };
@@ -418,6 +429,11 @@ export default function PortalPage() {
       }
       setEventSaveMsg({ type: 'success', text: 'Event removed from calendar.' });
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('sign-in')) {
+        handleCommitteeLogout();
+        setCommitteeErr('Your session expired. Please sign in again to save changes.');
+        return;
+      }
       setEventSaveMsg({ type: 'error', text: err.message });
     }
   };
@@ -831,6 +847,11 @@ export default function PortalPage() {
       setSiteSettings(res.settings);
       setSettingsMsg({ type: 'success', text: res.message });
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('sign-in')) {
+        handleCommitteeLogout();
+        setCommitteeErr('Your session expired. Please sign in again to save changes.');
+        return;
+      }
       setSettingsMsg({ type: 'error', text: err.message });
     }
   };

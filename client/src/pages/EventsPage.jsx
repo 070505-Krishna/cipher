@@ -87,25 +87,34 @@ export default function EventsPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiRequest('/events'), getSiteSettingsCached()])
-      .then(([data, settingsData]) => {
-        if (active) {
+
+    const loadData = (isInitial = false) => {
+      Promise.all([apiRequest('/events'), getSiteSettingsCached()])
+        .then(([data, settingsData]) => {
+          if (!active) return;
           const list = data.events || [];
           setEvents(list);
           setSiteSettings(settingsData);
-          if (list.length > 0 && list[0].monthKey) {
-            setSelectedMonthKey(list[0].monthKey);
+          if (isInitial && list.length > 0) {
+            const firstUpcoming = list.find((ev) => ev.status !== 'past');
+            setSelectedMonthKey(firstUpcoming?.monthKey || list[0].monthKey || '2026-12');
           }
-        }
-      })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        })
+        .catch((err) => {
+          if (active && isInitial) setError(err.message);
+        })
+        .finally(() => {
+          if (active && isInitial) setLoading(false);
+        });
+    };
+
+    loadData(true);
+    const onFocus = () => loadData(false);
+    window.addEventListener('focus', onFocus);
+
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
@@ -134,6 +143,7 @@ export default function EventsPage() {
   const monthEvents = events.filter((ev) => ev.monthKey === selectedMonthKey);
   const activeCalendarEvent =
     monthEvents.find((ev) => ev.slug === selectedEventSlug) ||
+    monthEvents.find((ev) => ev.status !== 'past') ||
     monthEvents[0] ||
     events[0] ||
     null;

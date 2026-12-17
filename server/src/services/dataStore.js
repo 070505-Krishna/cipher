@@ -336,7 +336,7 @@ export async function getEvents({ category, status } = {}) {
   if (status && status !== 'all') filter.status = status;
 
   if (isDbConnected()) {
-    return Event.find(filter).sort({ scheduledDate: 1, monthKey: 1, createdAt: 1 }).lean();
+    return Event.find(filter).sort({ monthKey: 1, scheduledDate: 1, createdAt: 1 }).lean();
   }
 
   return memoryStore.events
@@ -345,9 +345,11 @@ export async function getEvents({ category, status } = {}) {
       if (filter.status && item.status !== filter.status) return false;
       return true;
     })
-    .sort((a, b) =>
-      (a.scheduledDate || a.monthKey || '').localeCompare(b.scheduledDate || b.monthKey || '')
-    );
+    .sort((a, b) => {
+      const m = (a.monthKey || '').localeCompare(b.monthKey || '');
+      if (m !== 0) return m;
+      return (a.scheduledDate || '').localeCompare(b.scheduledDate || '');
+    });
 }
 
 export function getPatronage() {
