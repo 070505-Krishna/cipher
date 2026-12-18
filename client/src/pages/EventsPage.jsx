@@ -84,6 +84,14 @@ export default function EventsPage() {
   });
   const [editingSticky, setEditingSticky] = useState(false);
   const [stickyDraft, setStickyDraft] = useState('');
+  const [activeFormEvent, setActiveFormEvent] = useState(null);
+  const [regFormValues, setRegFormValues] = useState({
+    institutionType: 'uceou',
+    collegeName: '',
+    customResponses: {},
+  });
+  const [regSubmitting, setRegSubmitting] = useState(false);
+  const [regStatus, setRegStatus] = useState({ type: '', text: '' });
 
   useEffect(() => {
     let active = true;
@@ -168,17 +176,167 @@ export default function EventsPage() {
     .filter(Boolean);
 
   const getEventFormUrl = (ev) => {
-    if (!ev || ev.status === 'past') return '';
+    if (!ev || ev.status === 'past' || ev.registrationMode === 'website_form') return '';
     return ev.registrationUrl || siteSettings.defaultRegistrationFormUrl || '';
   };
 
+  const getRegistrationState = (ev) => {
+    if (!ev) return 'soon';
+    if (ev.status === 'past') return 'past';
+    if (ev.registrationMode === 'website_form') {
+      return ev.registrationOpen ? 'website_open' : 'website_closed';
+    }
+    return getEventFormUrl(ev) ? 'google_form' : 'soon';
+  };
+
+  const openWebsiteForm = (ev) => {
+    setActiveFormEvent(ev);
+    setRegFormValues({
+      institutionType: 'uceou',
+      collegeName: '',
+      customResponses: {},
+    });
+    setRegStatus({ type: '', text: '' });
+  };
+
   const handleRegisterClick = (ev) => {
-    const formUrl = getEventFormUrl(ev);
-    if (formUrl) {
-      window.open(formUrl, '_blank', 'noopener,noreferrer');
+    const state = getRegistrationState(ev);
+    if (state === 'google_form') {
+      window.open(getEventFormUrl(ev), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (state === 'website_open') {
+      openWebsiteForm(ev);
       return;
     }
     setPendingNoticeSlug(ev?.slug || '');
+  };
+
+  const handleRegFieldChange = (key, value) => {
+    setRegFormValues((prev) => ({
+      ...prev,
+      customResponses: {
+        ...prev.customResponses,
+        [key]: value,
+      },
+    }));
+  };
+
+  const handleRegCheckboxToggle = (key, option) => {
+    setRegFormValues((prev) => {
+      const current = Array.isArray(prev.customResponses[key]) ? prev.customResponses[key] : [];
+      const next = current.includes(option)
+        ? current.filter((item) => item !== option)
+        : [...current, option];
+      return {
+        ...prev,
+        customResponses: { ...prev.customResponses, [key]: next },
+      };
+    });
+  };
+
+  const handleRegImageSelect = (key, file) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setRegStatus({ type: 'error', text: 'Please upload an image under 2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        handleRegFieldChange(key, reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitWebsiteForm = async (e) => {
+    e.preventDefault();
+    if (!activeFormEvent) return;
+    setRegSubmitting(true);
+    setRegStatus({ type: '', text: '' });
+    try {
+      const resp = regFormValues.customResponses || {};
+      const payload = {
+        eventSlug: activeFormEvent.slug,
+        institutionType: regFormValues.institutionType,
+        collegeName:
+          regFormValues.institutionType === 'other_college' ? regFormValues.collegeName : '',
+        fullName: resp.fullName || '',
+        email: resp.email || '',
+        rollNumber: resp.rollNumber || '',
+        branch: resp.branch || '',
+        yearOfStudy: resp.yearOfStudy || '',
+        customResponses: resp,
+      };
+      const res = await apiRequest('/registrations', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.slug === activeFormEvent.slug
+            ? { ...ev, seatsTaken: (ev.seatsTaken || 0) + 1 }
+            : ev
+        )
+      );
+      setRegStatus({
+        type: 'success',
+        text: res.message || 'Registration confirmed!',
+      });
+    } catch (err) {
+      setRegStatus({ type: 'error', text: err.message });
+    } finally {
+      setRegSubmitting(false);
+    }
+  };
+
+  const renderRegistrationAction = (ev, btnClass = 'btn btn--primary') => {
+    const state = getRegistrationState(ev);
+    if (state === 'past') {
+      return <span className="tag-pill">Completed</span>;
+    }
+    if (state === 'google_form') {
+      return (
+        <a
+          href={getEventFormUrl(ev)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={btnClass}
+        >
+          Register ↗
+        </a>
+      );
+    }
+    if (state === 'website_open') {
+      return (
+        <button type="button" className={btnClass} onClick={() => openWebsiteForm(ev)}>
+          Register
+        </button>
+      );
+    }
+    if (state === 'website_closed') {
+      return <span className="tag-pill">Registration Closed</span>;
+    }
+    return (
+      <button
+        type="button"
+        className={btnClass}
+        onClick={() => handleRegisterClick(ev)}
+        title={pendingNoticeSlug === ev.slug ? 'Registration link coming soon' : 'Register'}
+      >
+        {pendingNoticeSlug === ev.slug ? 'Link Soon' : 'Register'}
+      </button>
+    );
+  };
+
+  const getRegistrationStatusLabel = (ev) => {
+    const state = getRegistrationState(ev);
+    if (state === 'past') return 'Completed Event';
+    if (state === 'google_form' || state === 'website_open') return 'Registration Open';
+    if (state === 'website_closed') return 'Registration Closed';
+    if (pendingNoticeSlug === ev.slug) return 'Registration link coming soon';
+    return 'Event Registration';
   };
 
   return (
@@ -550,34 +708,9 @@ export default function EventsPage() {
 
                     <div className="event-card__footer">
                       <span className="event-card__seats">
-                        {activeCalendarEvent.status === 'past'
-                          ? 'Completed Event'
-                          : getEventFormUrl(activeCalendarEvent)
-                          ? 'Registration Open'
-                          : pendingNoticeSlug === activeCalendarEvent.slug
-                          ? 'Google Form link coming soon'
-                          : 'Event Registration'}
+                        {getRegistrationStatusLabel(activeCalendarEvent)}
                       </span>
-                      {activeCalendarEvent.status === 'past' ? (
-                        <span className="tag-pill">Completed</span>
-                      ) : getEventFormUrl(activeCalendarEvent) ? (
-                        <a
-                          href={getEventFormUrl(activeCalendarEvent)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn--primary"
-                        >
-                          Register ↗
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn--primary"
-                          onClick={() => handleRegisterClick(activeCalendarEvent)}
-                        >
-                          Register
-                        </button>
-                      )}
+                      {renderRegistrationAction(activeCalendarEvent, 'btn btn--primary')}
                     </div>
                   </article>
                 </div>
@@ -641,31 +774,7 @@ export default function EventsPage() {
                             </ul>
                           </td>
                           <td>
-                            {ev.status === 'past' ? (
-                              <span className="tag-pill">Completed</span>
-                            ) : getEventFormUrl(ev) ? (
-                              <a
-                                href={getEventFormUrl(ev)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn btn--ghost activity-table__btn"
-                              >
-                                Register ↗
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn--ghost activity-table__btn"
-                                onClick={() => handleRegisterClick(ev)}
-                                title={
-                                  pendingNoticeSlug === ev.slug
-                                    ? 'Google Form link coming soon'
-                                    : 'Register'
-                                }
-                              >
-                                {pendingNoticeSlug === ev.slug ? 'Link Soon' : 'Register'}
-                              </button>
-                            )}
+                            {renderRegistrationAction(ev, 'btn btn--ghost activity-table__btn')}
                           </td>
                         </tr>
                       ))}
@@ -742,34 +851,9 @@ export default function EventsPage() {
 
                         <div className="event-card__footer">
                           <span className="event-card__seats">
-                            {isPast
-                              ? 'Completed Event'
-                              : getEventFormUrl(ev)
-                              ? 'Registration Open'
-                              : pendingNoticeSlug === ev.slug
-                              ? 'Google Form link coming soon'
-                              : 'Event Registration'}
+                            {getRegistrationStatusLabel(ev)}
                           </span>
-                          {isPast ? (
-                            <span className="tag-pill">Archived</span>
-                          ) : getEventFormUrl(ev) ? (
-                            <a
-                              href={getEventFormUrl(ev)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn--primary"
-                            >
-                              Register ↗
-                            </a>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn--primary"
-                              onClick={() => handleRegisterClick(ev)}
-                            >
-                              Register
-                            </button>
-                          )}
+                          {renderRegistrationAction(ev, 'btn btn--primary')}
                         </div>
                       </article>
                     );
@@ -780,6 +864,258 @@ export default function EventsPage() {
           )}
         </div>
       </section>
+
+      {activeFormEvent && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="website-reg-modal-title"
+          onClick={() => setActiveFormEvent(null)}
+        >
+          <div className="modal-card modal-card--wide" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-card__head">
+              <div>
+                <span className="card__mono-tag">
+                  EVENT REGISTRATION · {activeFormEvent.dateLabel}
+                </span>
+                <h2 id="website-reg-modal-title" className="modal-card__title">
+                  {activeFormEvent.formTitle || activeFormEvent.title}
+                </h2>
+                <p className="field-helper-text" style={{ marginTop: '0.35rem' }}>
+                  {activeFormEvent.formDescription || activeFormEvent.summary}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-card__close"
+                aria-label="Close registration form"
+                onClick={() => setActiveFormEvent(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            {regStatus.text && (
+              <div className={`status-banner status-banner--${regStatus.type}`}>
+                {regStatus.text}
+              </div>
+            )}
+
+            {regStatus.type === 'success' ? (
+              <div className="modal-form__actions">
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => setActiveFormEvent(null)}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form className="modal-form" onSubmit={handleSubmitWebsiteForm}>
+                {activeFormEvent.paymentEnabled && (
+                  <div className="payment-qr-box">
+                    <div className="payment-qr-box__info">
+                      <span className="tag-pill tag-pill--crimson">
+                        FEE {activeFormEvent.paymentAmount || 'PAYMENT REQUIRED'}
+                      </span>
+                      <h4>Scan &amp; Pay Before Submitting</h4>
+                      <p className="field-helper-text">
+                        {activeFormEvent.paymentInstructions ||
+                          'Scan the QR code, complete payment, and upload your payment success screenshot below.'}
+                      </p>
+                    </div>
+                    {activeFormEvent.paymentQrUrl && (
+                      <img
+                        src={activeFormEvent.paymentQrUrl}
+                        alt="Event Payment QR"
+                        className="payment-qr-box__img"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {(activeFormEvent.collectFields || [])
+                  .filter((f) => f.enabled !== false)
+                  .map((field) => {
+                    const val = regFormValues.customResponses[field.key];
+                    if (field.key === 'collegeName') {
+                      const uceouOnly = activeFormEvent.audienceScope === 'uceou_only';
+                      return (
+                        <div key={field.key} className="form-field">
+                          <span>
+                            {field.label} {field.required ? '*' : ''}
+                          </span>
+                          {field.description && (
+                            <span className="field-helper-text">{field.description}</span>
+                          )}
+                          <div className="inst-toggle">
+                            <button
+                              type="button"
+                              className={`inst-toggle__btn ${
+                                regFormValues.institutionType === 'uceou'
+                                  ? 'inst-toggle__btn--active'
+                                  : ''
+                              }`}
+                              onClick={() =>
+                                setRegFormValues((prev) => ({ ...prev, institutionType: 'uceou' }))
+                              }
+                            >
+                              OUCE (Osmania Univ.)
+                            </button>
+                            <button
+                              type="button"
+                              disabled={uceouOnly}
+                              className={`inst-toggle__btn ${
+                                regFormValues.institutionType === 'other_college'
+                                  ? 'inst-toggle__btn--active'
+                                  : ''
+                              }`}
+                              onClick={() =>
+                                setRegFormValues((prev) => ({
+                                  ...prev,
+                                  institutionType: 'other_college',
+                                }))
+                              }
+                            >
+                              {uceouOnly ? 'OUCE Only Event' : 'Other College'}
+                            </button>
+                          </div>
+                          {regFormValues.institutionType === 'other_college' && (
+                            <input
+                              type="text"
+                              required={Boolean(field.required)}
+                              value={regFormValues.collegeName}
+                              onChange={(e) =>
+                                setRegFormValues((prev) => ({
+                                  ...prev,
+                                  collegeName: e.target.value,
+                                }))
+                              }
+                              placeholder="Enter your college / university name"
+                              style={{ marginTop: '0.45rem' }}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div key={field.key} className="form-field">
+                        <label htmlFor={`reg-field-${field.key}`}>
+                          {field.label} {field.required ? '*' : ''}
+                        </label>
+                        {field.description && (
+                          <span className="field-helper-text">{field.description}</span>
+                        )}
+
+                        {field.type === 'textarea' ? (
+                          <textarea
+                            id={`reg-field-${field.key}`}
+                            rows={3}
+                            required={Boolean(field.required)}
+                            value={val || ''}
+                            onChange={(e) => handleRegFieldChange(field.key, e.target.value)}
+                          />
+                        ) : field.type === 'select' ? (
+                          <select
+                            id={`reg-field-${field.key}`}
+                            required={Boolean(field.required)}
+                            value={val || ''}
+                            onChange={(e) => handleRegFieldChange(field.key, e.target.value)}
+                          >
+                            <option value="">Select an option…</option>
+                            {(field.options || []).map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : field.type === 'radio' ? (
+                          <div className="reg-choice-list">
+                            {(field.options || []).map((opt) => (
+                              <label key={opt} className="reg-choice-item">
+                                <input
+                                  type="radio"
+                                  name={`reg-radio-${field.key}`}
+                                  required={Boolean(field.required)}
+                                  checked={val === opt}
+                                  onChange={() => handleRegFieldChange(field.key, opt)}
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : field.type === 'checkbox' ? (
+                          <div className="reg-choice-list">
+                            {(field.options || []).map((opt) => {
+                              const selected = Array.isArray(val) && val.includes(opt);
+                              return (
+                                <label key={opt} className="reg-choice-item">
+                                  <input
+                                    type="checkbox"
+                                    checked={selected}
+                                    onChange={() => handleRegCheckboxToggle(field.key, opt)}
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        ) : field.type === 'image' ? (
+                          <div className="reg-image-upload">
+                            <input
+                              id={`reg-field-${field.key}`}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/gif"
+                              required={Boolean(field.required) && !val}
+                              onChange={(e) =>
+                                handleRegImageSelect(field.key, e.target.files?.[0])
+                              }
+                            />
+                            {val && (
+                              <img
+                                src={val}
+                                alt={`${field.label} preview`}
+                                className="reg-upload-preview"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <input
+                            id={`reg-field-${field.key}`}
+                            type={
+                              ['number', 'email', 'tel', 'date', 'url'].includes(field.type)
+                                ? field.type
+                                : 'text'
+                            }
+                            required={Boolean(field.required)}
+                            value={val || ''}
+                            onChange={(e) => handleRegFieldChange(field.key, e.target.value)}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+
+                <div className="modal-form__actions">
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => setActiveFormEvent(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn--primary" disabled={regSubmitting}>
+                    {regSubmitting ? 'Submitting…' : 'Submit Registration'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

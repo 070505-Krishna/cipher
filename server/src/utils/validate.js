@@ -86,7 +86,10 @@ export function asCleanStringArray(
   return out;
 }
 
-export function asCleanCustomResponses(obj, { maxKeys = 20, maxValueLength = 500 } = {}) {
+export function asCleanCustomResponses(
+  obj,
+  { maxKeys = 30, maxValueLength = 2000, maxImageLength = 3 * 1024 * 1024 } = {}
+) {
   if (obj === undefined || obj === null) return {};
   if (typeof obj !== 'object' || Array.isArray(obj)) {
     throw badRequest('Custom responses must be a key-value object.');
@@ -102,12 +105,36 @@ export function asCleanCustomResponses(obj, { maxKeys = 20, maxValueLength = 500
       throw badRequest('Invalid custom response field key.');
     }
     if (rawVal === undefined || rawVal === null) continue;
+    if (Array.isArray(rawVal)) {
+      if (rawVal.length > 30) {
+        throw badRequest(`Too many selections for "${key}" (max 30).`);
+      }
+      const list = [];
+      for (const item of rawVal) {
+        if (typeof item !== 'string' && typeof item !== 'number') {
+          throw badRequest(`Selections for "${key}" must be text values.`);
+        }
+        const s = String(item).trim();
+        if (!s) continue;
+        if (s.length > 150) {
+          throw badRequest(`Selection item in "${key}" must not exceed 150 characters.`);
+        }
+        list.push(s);
+      }
+      out[key] = list;
+      continue;
+    }
     if (typeof rawVal === 'object') {
-      throw badRequest(`Custom response "${key}" must be a primitive value.`);
+      throw badRequest(`Custom response "${key}" must be a primitive value or list.`);
     }
     const val = String(rawVal).trim();
-    if (val.length > maxValueLength) {
-      throw badRequest(`Custom response "${key}" must not exceed ${maxValueLength} characters.`);
+    const limit = val.startsWith('data:image/') ? maxImageLength : maxValueLength;
+    if (val.length > limit) {
+      throw badRequest(
+        val.startsWith('data:image/')
+          ? `Uploaded image for "${key}" exceeds maximum allowed size.`
+          : `Custom response "${key}" must not exceed ${maxValueLength} characters.`
+      );
     }
     out[key] = val;
   }

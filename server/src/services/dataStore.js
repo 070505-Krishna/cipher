@@ -36,6 +36,7 @@ import {
   isValidDbObjectId,
 } from '../utils/validate.js';
 import {
+  CORE_FORM_FIELDS,
   DEFAULT_COLLECT_FIELDS,
   SEED_ANNOUNCEMENTS,
   SEED_APPLICATIONS,
@@ -73,6 +74,27 @@ const VALID_TEAM_GROUPS = ['faculty', 'executive', 'steering', 'operations', 'te
 const VALID_GALLERY_CATEGORIES = ['Events & Talks', 'CTF & Labs', 'College Fest', 'Campus'];
 const VALID_CTF_CATEGORIES = ['Web', 'Cryptography', 'Forensics', 'OSINT', 'Reverse', 'Pwn', 'Misc'];
 const VALID_CTF_DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+const VALID_COLLECT_FIELD_TYPES = [
+  'text',
+  'textarea',
+  'number',
+  'email',
+  'tel',
+  'select',
+  'radio',
+  'checkbox',
+  'date',
+  'url',
+  'image',
+];
+const CORE_FIELD_KEYS = new Set([
+  'fullName',
+  'email',
+  'rollNumber',
+  'collegeName',
+  'branch',
+  'yearOfStudy',
+]);
 
 function buildNonPredictableExecId(name, usedIds) {
   const base = String(name || 'officer')
@@ -160,11 +182,12 @@ function buildInitialStore({ seedExecutives = true } = {}) {
 }
 
 function loadLocalStore() {
+  const allowSeedExecs = !process.env.MONGO_URI;
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(DB_FILE_PATH, 'utf8'));
       const hasExecs = Array.isArray(parsed.executives) && parsed.executives.length > 0;
-      const defaults = buildInitialStore({ seedExecutives: !hasExecs });
+      const defaults = buildInitialStore({ seedExecutives: allowSeedExecs && !hasExecs });
       return {
         ...defaults,
         ...parsed,
@@ -183,10 +206,18 @@ function loadLocalStore() {
   } catch (err) {
     console.warn('[cipher-db] failed to load local store, using seed:', err.message);
   }
-  return buildInitialStore({ seedExecutives: true });
+  return buildInitialStore({ seedExecutives: allowSeedExecs });
 }
 
 const memoryStore = loadLocalStore();
+
+export function ensureLocalFallbackSeeded() {
+  if (isDbConnected()) return;
+  if (!Array.isArray(memoryStore.executives) || memoryStore.executives.length === 0) {
+    memoryStore.executives = buildSeedExecutives();
+    saveLocalStore();
+  }
+}
 
 function saveLocalStore() {
   if (isDbConnected()) return;
@@ -827,6 +858,21 @@ export async function changeExecutiveUserId(currentUserId, newUserId, currentPas
 
 /* ---------------- Events ---------------- */
 
+function normalizeEventRecord(ev) {
+  return {
+    ...ev,
+    registrationMode: ev.registrationMode === 'website_form' ? 'website_form' : 'google_form',
+    registrationOpen: Boolean(ev.registrationOpen),
+    formTitle: ev.formTitle || '',
+    formDescription: ev.formDescription || '',
+    paymentEnabled: Boolean(ev.paymentEnabled),
+    paymentAmount: ev.paymentAmount || '',
+    paymentInstructions: ev.paymentInstructions || '',
+    paymentQrUrl: ev.paymentQrUrl || '',
+    collectFields: getEffectiveEventFields(ev),
+  };
+}
+
 export async function getEvents({ category, status } = {}) {
   const cleanCategory = asPrimitiveString(category, 60);
   const cleanStatus = asPrimitiveString(status, 20);
@@ -835,7 +881,8 @@ export async function getEvents({ category, status } = {}) {
   if (cleanStatus && cleanStatus !== 'all') filter.status = cleanStatus;
 
   if (isDbConnected()) {
-    return Event.find(filter).sort({ monthKey: 1, scheduledDate: 1, createdAt: 1 }).lean();
+    const docs = await Event.find(filter).sort({ monthKey: 1, scheduledDate: 1, createdAt: 1 }).lean();
+    return docs.map(normalizeEventRecord);
   }
 
   return memoryStore.events
@@ -848,7 +895,8 @@ export async function getEvents({ category, status } = {}) {
       const m = (a.monthKey || '').localeCompare(b.monthKey || '');
       if (m !== 0) return m;
       return (a.scheduledDate || '').localeCompare(b.scheduledDate || '');
-    });
+    })
+    .map(normalizeEventRecord);
 }
 
 export function getPatronage() {
@@ -1652,19 +1700,22 @@ async function isClubMemberEmail(email) {
   return memoryStore.applications.some((a) => a.email.toLowerCase() === normEmail);
 }
 
+function getEffectiveEventFields(event) {
+  const existing = Array.isArray(event?.collectFields) ? event.collectFields : [];
+  const existingKeys = new Set(existing.map((f) => f.key));
+  const missingCore = CORE_FORM_FIELDS.filter((cf) => !existingKeys.has(cf.key)).map((cf) => ({
+    ...cf,
+  }));
+  return [...missingCore, ...existing];
+}
+
 export async function createEventRegistration(payload) {
-  const eventSlug = asCleanString(payload.eventSlug, { field: 'Event slug', min: 1, max: 120, required: true });
-  const fullName = asCleanString(payload.fullName, { field: 'Full name', min: 2, max: 120, required: true });
-  const institutionType = payload.institutionType === 'other_college' ? 'other_college' : 'uceou';
-  const collegeName =
-    institutionType === 'other_college'
-      ? asCleanString(payload.collegeName, { field: 'College name', min: 2, max: 200, required: true })
-      : 'OUCE (Osmania University)';
-  const rollNumber = asCleanString(payload.rollNumber, { field: 'Roll number', min: 2, max: 40, required: true });
-  const email = asCleanEmail(payload.email, { field: 'Email', required: true });
-  const branch = asCleanString(payload.branch, { field: 'Branch', min: 1, max: 80, required: true });
-  const yearOfStudy = asCleanString(payload.yearOfStudy, { field: 'Year of study', min: 1, max: 40, required: true });
-  const customResponses = asCleanCustomResponses(payload.customResponses);
+  const eventSlug = asCleanString(payload.eventSlug, {
+    field: 'Event slug',
+    min: 1,
+    max: 120,
+    required: true,
+  });
 
   let event;
   if (isDbConnected()) {
@@ -1677,10 +1728,86 @@ export async function createEventRegistration(payload) {
     throw Object.assign(new Error('Event not found'), { statusCode: 404 });
   }
 
+  if (event.status === 'past') {
+    throw Object.assign(new Error('Registration is closed because this event has ended.'), {
+      statusCode: 403,
+    });
+  }
+
+  if (event.registrationMode !== 'website_form' || !event.registrationOpen) {
+    throw Object.assign(
+      new Error('Website registration is currently closed or paused for this event.'),
+      { statusCode: 403 }
+    );
+  }
+
   if (event.seatsTaken >= event.seatsTotal) {
     throw Object.assign(new Error('This event has reached full strength / capacity.'), {
       statusCode: 409,
     });
+  }
+
+  const rawCustom = asCleanCustomResponses(payload.customResponses);
+  const fields = getEffectiveEventFields(event);
+  const fieldMap = new Map(fields.map((f) => [f.key, f]));
+
+  const readFieldValue = (key) => {
+    if (payload[key] !== undefined && payload[key] !== null && payload[key] !== '') {
+      return payload[key];
+    }
+    return rawCustom[key];
+  };
+
+  // Core fields (all toggleable via collectFields)
+  const fullNameCfg = fieldMap.get('fullName');
+  const fullName =
+    fullNameCfg?.enabled !== false
+      ? asCleanString(readFieldValue('fullName'), {
+          field: fullNameCfg?.label || 'Full Name',
+          min: fullNameCfg?.required ? 2 : 0,
+          max: 120,
+          required: Boolean(fullNameCfg?.required),
+        })
+      : '';
+
+  const emailCfg = fieldMap.get('email');
+  const email =
+    emailCfg?.enabled !== false
+      ? asCleanEmail(readFieldValue('email'), {
+          field: emailCfg?.label || 'Email Address',
+          required: Boolean(emailCfg?.required),
+        })
+      : '';
+
+  const rollCfg = fieldMap.get('rollNumber');
+  const rollNumber =
+    rollCfg?.enabled !== false
+      ? asCleanString(readFieldValue('rollNumber'), {
+          field: rollCfg?.label || 'Roll Number',
+          min: rollCfg?.required ? 2 : 0,
+          max: 40,
+          required: Boolean(rollCfg?.required),
+        })
+      : '';
+
+  if (!email && !rollNumber) {
+    throw badRequest('Either an Email Address or Roll Number is required to register.');
+  }
+
+  const collegeCfg = fieldMap.get('collegeName');
+  const institutionType = payload.institutionType === 'other_college' ? 'other_college' : 'uceou';
+  let collegeName = '';
+  if (collegeCfg?.enabled !== false) {
+    if (institutionType === 'other_college') {
+      collegeName = asCleanString(readFieldValue('collegeName'), {
+        field: collegeCfg?.label || 'College / University Name',
+        min: collegeCfg?.required ? 2 : 0,
+        max: 200,
+        required: Boolean(collegeCfg?.required),
+      });
+    } else {
+      collegeName = 'OUCE (Osmania University)';
+    }
   }
 
   if (event.audienceScope === 'uceou_only' && institutionType === 'other_college') {
@@ -1689,7 +1816,35 @@ export async function createEventRegistration(payload) {
     });
   }
 
+  const branchCfg = fieldMap.get('branch');
+  const branch =
+    branchCfg?.enabled !== false
+      ? asCleanString(readFieldValue('branch'), {
+          field: branchCfg?.label || 'Branch',
+          min: 0,
+          max: 80,
+          required: Boolean(branchCfg?.required),
+        })
+      : '';
+
+  const yearCfg = fieldMap.get('yearOfStudy');
+  const yearOfStudy =
+    yearCfg?.enabled !== false
+      ? asCleanString(readFieldValue('yearOfStudy'), {
+          field: yearCfg?.label || 'Year of Study',
+          min: 0,
+          max: 40,
+          required: Boolean(yearCfg?.required),
+        })
+      : '';
+
   if (event.membershipScope === 'club_only') {
+    if (!email) {
+      throw Object.assign(
+        new Error('A club member Email Address is required for members-only events.'),
+        { statusCode: 403 }
+      );
+    }
     const memberOk = await isClubMemberEmail(email);
     if (!memberOk) {
       throw Object.assign(
@@ -1698,6 +1853,92 @@ export async function createEventRegistration(payload) {
         ),
         { statusCode: 403 }
       );
+    }
+  }
+
+  // Validate all enabled custom fields (supports all Google-Form-like types + payment screenshot image)
+  const validatedCustom = {};
+  for (const field of fields) {
+    if (CORE_FIELD_KEYS.has(field.key) || field.isCore || field.enabled === false) continue;
+    const rawVal = rawCustom[field.key];
+
+    if (field.type === 'checkbox') {
+      const arr = Array.isArray(rawVal)
+        ? rawVal.map((v) => String(v).trim()).filter(Boolean)
+        : typeof rawVal === 'string' && rawVal.trim()
+        ? [rawVal.trim()]
+        : [];
+      if (field.required && arr.length === 0) {
+        throw badRequest(`"${field.label}" requires at least one selection.`);
+      }
+      if (Array.isArray(field.options) && field.options.length > 0) {
+        for (const item of arr) {
+          if (!field.options.includes(item)) {
+            throw badRequest(`Invalid option "${item}" for "${field.label}".`);
+          }
+        }
+      }
+      if (arr.length > 0) validatedCustom[field.key] = arr;
+      continue;
+    }
+
+    if (field.type === 'image') {
+      const strVal = typeof rawVal === 'string' ? rawVal.trim() : '';
+      if (field.required && !strVal) {
+        throw badRequest(`"${field.label}" image upload is required.`);
+      }
+      if (strVal) {
+        const cleanedImg = sanitizeUrl(strVal, { allowRelative: false, allowDataImage: true });
+        if (!cleanedImg) {
+          throw badRequest(
+            `"${field.label}" must be a valid PNG/JPG/WEBP/GIF image (under 2 MB).`
+          );
+        }
+        validatedCustom[field.key] = cleanedImg;
+      }
+      continue;
+    }
+
+    const maxLen = field.type === 'textarea' ? 2000 : 400;
+    const strVal =
+      rawVal !== undefined && rawVal !== null
+        ? asCleanString(rawVal, { field: field.label, max: maxLen, required: field.required })
+        : '';
+
+    if (field.required && !strVal) {
+      throw badRequest(`"${field.label}" is required.`);
+    }
+    if (!strVal) continue;
+
+    if (strVal.startsWith('data:')) {
+      throw badRequest(`Invalid value for "${field.label}".`);
+    }
+
+    if (field.type === 'email') {
+      validatedCustom[field.key] = asCleanEmail(strVal, { field: field.label, required: true });
+    } else if (field.type === 'number') {
+      if (!Number.isFinite(Number(strVal))) {
+        throw badRequest(`"${field.label}" must be a valid number.`);
+      }
+      validatedCustom[field.key] = strVal;
+    } else if (field.type === 'date') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(strVal)) {
+        throw badRequest(`"${field.label}" must use YYYY-MM-DD format.`);
+      }
+      validatedCustom[field.key] = strVal;
+    } else if (field.type === 'url') {
+      const cleanedUrl = sanitizeUrl(strVal, { allowRelative: false });
+      if (!cleanedUrl) {
+        throw badRequest(`"${field.label}" must be a valid https:// URL.`);
+      }
+      validatedCustom[field.key] = cleanedUrl;
+    } else if ((field.type === 'select' || field.type === 'radio') && field.options?.length > 0) {
+      if (!field.options.includes(strVal)) {
+        throw badRequest(`Invalid selection for "${field.label}".`);
+      }
+      validatedCustom[field.key] = strVal;
+    } else {
+      validatedCustom[field.key] = strVal;
     }
   }
 
@@ -1711,29 +1952,48 @@ export async function createEventRegistration(payload) {
     email,
     branch,
     yearOfStudy,
-    customResponses,
+    customResponses: validatedCustom,
     checkedIn: false,
+    paymentStatus: event.paymentEnabled ? 'pending' : 'not_required',
+    paymentNote: '',
+    verifiedBy: '',
   };
 
+  const dupQuery = email
+    ? { eventSlug, email }
+    : { eventSlug, rollNumber: new RegExp(`^${rollNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') };
+
   if (isDbConnected()) {
-    const existing = await EventRegistration.findOne({ eventSlug, email });
+    const existing = await EventRegistration.findOne(dupQuery).lean();
     if (existing) {
-      throw Object.assign(new Error('This email is already registered for this event.'), {
-        statusCode: 409,
-      });
+      throw Object.assign(
+        new Error(
+          email
+            ? 'This email is already registered for this event.'
+            : 'This roll number is already registered for this event.'
+        ),
+        { statusCode: 409 }
+      );
     }
     const reg = await EventRegistration.create(cleanDoc);
     await Event.updateOne({ slug: event.slug }, { $inc: { seatsTaken: 1 } });
     return reg.toObject();
   }
 
-  const duplicate = memoryStore.registrations.find(
-    (r) => r.eventSlug === eventSlug && r.email.toLowerCase() === email
+  const duplicate = memoryStore.registrations.find((r) =>
+    email
+      ? r.eventSlug === eventSlug && r.email.toLowerCase() === email
+      : r.eventSlug === eventSlug && r.rollNumber.toLowerCase() === rollNumber.toLowerCase()
   );
   if (duplicate) {
-    throw Object.assign(new Error('This email is already registered for this event.'), {
-      statusCode: 409,
-    });
+    throw Object.assign(
+      new Error(
+        email
+          ? 'This email is already registered for this event.'
+          : 'This roll number is already registered for this event.'
+      ),
+      { statusCode: 409 }
+    );
   }
 
   const record = {
@@ -1778,6 +2038,41 @@ export async function toggleRegistrationCheckin(id, checkedIn) {
   memoryStore.registrations[idx] = {
     ...memoryStore.registrations[idx],
     checkedIn: Boolean(checkedIn),
+  };
+  saveLocalStore();
+  return memoryStore.registrations[idx];
+}
+
+export async function updateRegistrationPaymentStatus(id, payload, officer = null) {
+  const cleanId = asPrimitiveString(id, 64);
+  const status = asPrimitiveString(payload?.paymentStatus, 20);
+  if (!['pending', 'verified', 'rejected'].includes(status)) {
+    throw badRequest('Payment status must be pending, verified, or rejected.');
+  }
+  const paymentNote = asCleanString(payload?.paymentNote, { field: 'Payment note', max: 300 });
+  const verifiedBy = officer?.name ? `${officer.name} (${officer.role})` : 'Executive';
+
+  const patch = { paymentStatus: status, verifiedBy };
+  if (payload?.paymentNote !== undefined) patch.paymentNote = paymentNote;
+
+  if (isDbConnected()) {
+    if (!isValidDbObjectId(cleanId)) {
+      throw badRequest('Invalid registration ID.');
+    }
+    const updated = await EventRegistration.findByIdAndUpdate(
+      cleanId,
+      { $set: patch },
+      { new: true }
+    ).lean();
+    if (!updated) throw Object.assign(new Error('Registration not found'), { statusCode: 404 });
+    return updated;
+  }
+
+  const idx = memoryStore.registrations.findIndex((r) => r._id === cleanId);
+  if (idx === -1) throw Object.assign(new Error('Registration not found'), { statusCode: 404 });
+  memoryStore.registrations[idx] = {
+    ...memoryStore.registrations[idx],
+    ...patch,
   };
   saveLocalStore();
   return memoryStore.registrations[idx];
@@ -1849,6 +2144,51 @@ function sanitizeEventPayload(body, isCreate = false) {
       out.seatsTotal = Math.min(Math.round(parsed), 10000);
     }
   }
+  if (body.registrationMode !== undefined) {
+    out.registrationMode =
+      body.registrationMode === 'website_form' ? 'website_form' : 'google_form';
+  }
+  if (body.registrationOpen !== undefined) {
+    out.registrationOpen = Boolean(body.registrationOpen);
+  }
+  if (body.formTitle !== undefined) {
+    out.formTitle = asCleanString(body.formTitle, { field: 'Form title', max: 200 });
+  }
+  if (body.formDescription !== undefined) {
+    out.formDescription = asCleanString(body.formDescription, {
+      field: 'Form description',
+      max: 2000,
+    });
+  }
+  if (body.paymentEnabled !== undefined) {
+    out.paymentEnabled = Boolean(body.paymentEnabled);
+  }
+  if (body.paymentAmount !== undefined) {
+    out.paymentAmount = asCleanString(body.paymentAmount, { field: 'Payment amount', max: 80 });
+  }
+  if (body.paymentInstructions !== undefined) {
+    out.paymentInstructions = asCleanString(body.paymentInstructions, {
+      field: 'Payment instructions',
+      max: 1000,
+    });
+  }
+  if (body.paymentQrUrl !== undefined) {
+    const rawQr = asCleanString(body.paymentQrUrl, {
+      field: 'Payment QR image',
+      max: 3 * 1024 * 1024,
+    });
+    if (!rawQr) {
+      out.paymentQrUrl = '';
+    } else {
+      const cleanedQr = sanitizeUrl(rawQr, { allowRelative: true, allowDataImage: true });
+      if (!cleanedQr) {
+        throw badRequest(
+          'Payment QR must be a valid image URL (https:// or /media/...) or PNG/JPG/WEBP/GIF upload under 2 MB.'
+        );
+      }
+      out.paymentQrUrl = cleanedQr;
+    }
+  }
   if (body.registrationUrl !== undefined) {
     const rawReg = asCleanString(body.registrationUrl, { field: 'Registration URL', max: 500 });
     if (!rawReg) {
@@ -1864,25 +2204,49 @@ function sanitizeEventPayload(body, isCreate = false) {
     }
   }
   if (Array.isArray(body.collectFields)) {
-    if (body.collectFields.length > 20) {
-      throw badRequest('Too many custom collection fields (max 20).');
+    if (body.collectFields.length > 30) {
+      throw badRequest('Too many form fields (max 30).');
     }
-    out.collectFields = body.collectFields.map((f) => ({
-      key: String(f?.key || f?.label || 'field')
+    const sanitizedFields = body.collectFields.map((f) => {
+      const rawKey = String(f?.key || f?.label || 'field')
         .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-        .slice(0, 64),
-      label: asCleanString(f?.label ?? 'Field', { field: 'Field label', max: 100 }) || 'Field',
-      type: ['text', 'tel', 'email', 'select'].includes(f?.type) ? f.type : 'text',
-      required: Boolean(f?.required),
-      enabled: f?.enabled !== false,
-      options: Array.isArray(f?.options)
-        ? asCleanStringArray(f.options, { field: 'Field options', maxItems: 25, maxItemLength: 80 })
-        : [],
-    }));
+        .replace(/[^a-zA-Z0-9_]+/g, '_')
+        .slice(0, 64);
+      const key = CORE_FIELD_KEYS.has(String(f?.key || '').trim())
+        ? String(f.key).trim()
+        : rawKey.toLowerCase();
+      return {
+        key: key || 'field',
+        label: asCleanString(f?.label ?? 'Field', { field: 'Field label', max: 120 }) || 'Field',
+        description: asCleanString(f?.description ?? '', {
+          field: 'Field description',
+          max: 300,
+        }),
+        type: VALID_COLLECT_FIELD_TYPES.includes(f?.type) ? f.type : 'text',
+        required: Boolean(f?.required),
+        enabled: f?.enabled !== false,
+        isCore: Boolean(f?.isCore) || CORE_FIELD_KEYS.has(key),
+        options: Array.isArray(f?.options)
+          ? asCleanStringArray(f.options, {
+              field: 'Field options',
+              maxItems: 30,
+              maxItemLength: 100,
+            })
+          : [],
+      };
+    });
+
+    const hasIdentifier = sanitizedFields.some(
+      (f) => (f.key === 'email' || f.key === 'rollNumber') && f.enabled && f.required
+    );
+    if (out.registrationMode === 'website_form' && !hasIdentifier) {
+      throw badRequest(
+        'Keep at least Email Address or Roll Number enabled and mandatory so duplicate registrations can be prevented.'
+      );
+    }
+    out.collectFields = sanitizedFields;
   } else if (isCreate) {
-    out.collectFields = structuredClone(DEFAULT_COLLECT_FIELDS);
+    out.collectFields = structuredClone([...CORE_FORM_FIELDS, ...DEFAULT_COLLECT_FIELDS]);
   }
 
   return out;
@@ -1910,11 +2274,11 @@ export async function createEvent(body) {
 
   if (isDbConnected()) {
     const doc = await Event.create(newEvent);
-    return doc.toObject();
+    return normalizeEventRecord(doc.toObject());
   }
   memoryStore.events.push(newEvent);
   saveLocalStore();
-  return newEvent;
+  return normalizeEventRecord(newEvent);
 }
 
 export async function updateEventBySlug(slug, body) {
@@ -1933,14 +2297,14 @@ export async function updateEventBySlug(slug, body) {
       { new: true }
     ).lean();
     if (!updated) throw Object.assign(new Error('Event not found'), { statusCode: 404 });
-    return updated;
+    return normalizeEventRecord(updated);
   }
 
   const idx = memoryStore.events.findIndex((e) => e.slug === cleanSlug);
   if (idx === -1) throw Object.assign(new Error('Event not found'), { statusCode: 404 });
   memoryStore.events[idx] = { ...memoryStore.events[idx], ...updates };
   saveLocalStore();
-  return memoryStore.events[idx];
+  return normalizeEventRecord(memoryStore.events[idx]);
 }
 
 export async function deleteEventBySlug(slug) {

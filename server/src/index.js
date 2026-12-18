@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { connectDatabase } from './config/db.js';
-import { ensureSeededIfConnected } from './services/dataStore.js';
+import { ensureLocalFallbackSeeded, ensureSeededIfConnected } from './services/dataStore.js';
 import portalRoutes from './routes/portalRoutes.js';
 import { validateStartupSecurityConfig } from './utils/auth.js';
 
@@ -112,7 +112,7 @@ export function createApp({ skipStartupValidation = false } = {}) {
     })
   );
 
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   app.use('/api', portalRoutes);
 
@@ -160,6 +160,8 @@ async function startServer() {
   const connected = await connectDatabase(process.env.MONGO_URI);
   if (connected) {
     await ensureSeededIfConnected();
+  } else {
+    ensureLocalFallbackSeeded();
   }
   app.listen(PORT, () => {
     console.log(`[cipher-server] listening on http://localhost:${PORT}`);

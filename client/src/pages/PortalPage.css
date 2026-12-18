@@ -504,12 +504,174 @@
   font-size: 0.74rem;
 }
 
+.reg-mode-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 0.62rem 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.collect-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  background: var(--bg-subcard);
+  border: 1px solid var(--border-subtle);
+}
+
+.collect-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.payment-config-grid {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.payment-qr-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.payment-qr-preview img {
+  width: 170px;
+  height: 170px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.collect-field-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 0.95rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.collect-field-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.collect-field-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.collect-field-card__meta input,
+.collect-field-card__meta select,
+.collect-field-card__sub input,
+.add-field-grid input,
+.add-field-grid select {
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+}
+
+.collect-field-label-input {
+  flex: 1;
+  min-width: 160px;
+  font-weight: 700;
+}
+
+.collect-field-card__sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.add-field-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr 1.4fr;
+  gap: 0.55rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border-subtle);
+  align-items: center;
+}
+
+.add-field-grid__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.proof-thumb-btn {
+  border: 1px solid rgba(194, 29, 29, 0.35);
+  background: var(--accent-soft);
+  color: var(--accent-maroon);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+}
+
+.proof-modal-img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+}
+
+.payment-verify-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.payment-verify-btns {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.tag-pill--verified {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #065f46;
+}
+
 @media (max-width: 960px) {
   .portal-auth-grid,
   .portal-two-col,
   .portal-three-col,
   .committee-events-grid,
-  .kpi-strip {
+  .kpi-strip,
+  .payment-config-grid,
+  .collect-field-card__sub,
+  .add-field-grid {
     grid-template-columns: 1fr;
   }
 }

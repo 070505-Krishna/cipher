@@ -49,6 +49,7 @@ import {
   updateExecutiveAccount,
   updateMemberApplicationStatus,
   updateMemberProfile,
+  updateRegistrationPaymentStatus,
   updateSiteSettings,
   updateTeamMember,
   verifyCtfFlag,
@@ -765,7 +766,33 @@ router.patch(
       await recordAuditEntry(
         req.officer,
         registration.checkedIn ? 'Checked in attendee' : 'Unchecked attendee',
-        registration.fullName,
+        registration.fullName || registration.email || registration.rollNumber,
+        getRequestContext(req)
+      );
+      return res.json({ registration });
+    } catch (error) {
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+      return next(error);
+    }
+  }
+);
+
+router.patch(
+  '/committee/registrations/:id/payment',
+  requireCommitteeAuth,
+  requirePasswordChanged,
+  requireRole('President', 'Vice President', 'General Secretary', 'Technical Secretary'),
+  async (req, res, next) => {
+    try {
+      const registration = await updateRegistrationPaymentStatus(
+        req.params.id,
+        req.body || {},
+        req.officer
+      );
+      await recordAuditEntry(
+        req.officer,
+        `Marked payment ${registration.paymentStatus}`,
+        registration.fullName || registration.email || registration.rollNumber,
         getRequestContext(req)
       );
       return res.json({ registration });

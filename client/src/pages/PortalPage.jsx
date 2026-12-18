@@ -35,6 +35,99 @@ const SECURITY_TRACKS = [
   'Cloud & AI Security',
 ];
 
+const FIELD_TYPE_OPTIONS = [
+  { value: 'text', label: 'Short Text' },
+  { value: 'textarea', label: 'Paragraph / Long Text' },
+  { value: 'number', label: 'Number' },
+  { value: 'email', label: 'Email' },
+  { value: 'tel', label: 'Phone / WhatsApp' },
+  { value: 'select', label: 'Dropdown' },
+  { value: 'radio', label: 'Multiple Choice (Radio)' },
+  { value: 'checkbox', label: 'Checkboxes (Multi-select)' },
+  { value: 'date', label: 'Date' },
+  { value: 'url', label: 'URL / Link' },
+  { value: 'image', label: 'Image / Screenshot Upload' },
+];
+
+const CORE_DEFAULT_FIELDS = [
+  {
+    key: 'fullName',
+    label: 'Full Name',
+    description: 'Enter your full name as per college ID / certificate.',
+    type: 'text',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: [],
+  },
+  {
+    key: 'email',
+    label: 'Email Address',
+    description: 'Active email for event confirmation & updates.',
+    type: 'email',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: [],
+  },
+  {
+    key: 'rollNumber',
+    label: 'Roll Number / Hall Ticket No.',
+    description: 'e.g. 160122733001 (OUCE) or your college roll number.',
+    type: 'text',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: [],
+  },
+  {
+    key: 'collegeName',
+    label: 'College / Institution',
+    description: 'Select OUCE or enter your college / university name.',
+    type: 'text',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: [],
+  },
+  {
+    key: 'branch',
+    label: 'Branch / Department',
+    description: 'e.g. CSE, AI&ML, ECE, IT, Mech.',
+    type: 'text',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: [],
+  },
+  {
+    key: 'yearOfStudy',
+    label: 'Year of Study',
+    description: 'Select your current academic year.',
+    type: 'select',
+    required: true,
+    enabled: true,
+    isCore: true,
+    options: ['1st Year', '2nd Year', '3rd Year', '4th Year', 'PG / Research', 'Other'],
+  },
+];
+
+function mergeEventFormFields(existingFields = []) {
+  const list = Array.isArray(existingFields) ? structuredClone(existingFields) : [];
+  const existingKeys = new Set(list.map((f) => f.key));
+  const missingCore = CORE_DEFAULT_FIELDS.filter((cf) => !existingKeys.has(cf.key)).map((cf) => ({
+    ...cf,
+  }));
+  return [...missingCore, ...list].map((f) => ({
+    description: '',
+    isCore: CORE_DEFAULT_FIELDS.some((cf) => cf.key === f.key),
+    options: [],
+    enabled: true,
+    required: false,
+    ...f,
+  }));
+}
+
 const EMPTY_NEW_EVENT = {
   title: '',
   category: 'Workshop',
@@ -44,15 +137,13 @@ const EMPTY_NEW_EVENT = {
   dateLabel: 'February 2027',
   timeLabel: '2:00 PM – 5:00 PM IST',
   venue: 'AV Lab, Main Building, OUCE',
+  registrationMode: 'google_form',
   registrationUrl: '',
   summary: '',
   activitiesText: '',
   membershipScope: 'open',
   audienceScope: 'all_colleges',
-  collectFields: [
-    { key: 'phone', label: 'Phone / WhatsApp Number', type: 'tel', required: true, enabled: true, options: [] },
-    { key: 'github', label: 'GitHub / Handle', type: 'text', required: false, enabled: true, options: [] },
-  ],
+  collectFields: structuredClone(CORE_DEFAULT_FIELDS),
 };
 
 function toEditableEvent(ev) {
@@ -66,12 +157,20 @@ function toEditableEvent(ev) {
     dateLabel: ev.dateLabel || '',
     timeLabel: ev.timeLabel || '',
     venue: ev.venue || '',
+    registrationMode: ev.registrationMode === 'website_form' ? 'website_form' : 'google_form',
+    registrationOpen: Boolean(ev.registrationOpen),
     registrationUrl: ev.registrationUrl || '',
+    formTitle: ev.formTitle || '',
+    formDescription: ev.formDescription || '',
+    paymentEnabled: Boolean(ev.paymentEnabled),
+    paymentAmount: ev.paymentAmount || '',
+    paymentInstructions: ev.paymentInstructions || '',
+    paymentQrUrl: ev.paymentQrUrl || '',
     summary: ev.summary || '',
     activitiesText: (ev.activities || []).join('\n'),
     membershipScope: ev.membershipScope || 'open',
     audienceScope: ev.audienceScope || 'all_colleges',
-    collectFields: structuredClone(ev.collectFields || []),
+    collectFields: mergeEventFormFields(ev.collectFields || []),
   };
 }
 
@@ -105,10 +204,16 @@ export default function PortalPage() {
   const [eventSaveMsg, setEventSaveMsg] = useState({ type: '', text: '' });
   const [newFieldDraft, setNewFieldDraft] = useState({
     label: '',
+    description: '',
     type: 'text',
     required: false,
     optionsText: '',
   });
+  const [formEventSlug, setFormEventSlug] = useState('');
+  const [formDraft, setFormDraft] = useState(null);
+  const [savingFormConfig, setSavingFormConfig] = useState(false);
+  const [formConfigMsg, setFormConfigMsg] = useState({ type: '', text: '' });
+  const [previewProofImage, setPreviewProofImage] = useState(null);
 
   const [registrations, setRegistrations] = useState([]);
   const [regFilterSlug, setRegFilterSlug] = useState('all');
@@ -186,6 +291,11 @@ export default function PortalPage() {
           const defaultEv = list.find((ev) => ev.status !== 'past') || list[0];
           setEditingSlug((prev) => prev || defaultEv.slug);
           setEventDraft((prev) => (prev.title ? prev : toEditableEvent(defaultEv)));
+
+          const defaultFormEv =
+            list.find((ev) => ev.registrationMode === 'website_form') || defaultEv;
+          setFormEventSlug((prev) => prev || defaultFormEv.slug);
+          setFormDraft((prev) => prev || toEditableEvent(defaultFormEv));
         }
       })
       .catch(() => {});
@@ -299,49 +409,216 @@ export default function PortalPage() {
     setEventSaveMsg({ type: '', text: '' });
   };
 
-  const toggleCollectField = (idx, prop) => {
-    setEventDraft((prev) => {
+  const selectFormEvent = (slug) => {
+    const found = events.find((e) => e.slug === slug);
+    if (!found) return;
+    setFormEventSlug(slug);
+    setFormDraft(toEditableEvent(found));
+    setFormConfigMsg({ type: '', text: '' });
+  };
+
+  const toggleFormFieldFlag = (idx, prop) => {
+    setFormDraft((prev) => {
+      if (!prev) return prev;
       const next = structuredClone(prev.collectFields);
       next[idx][prop] = !next[idx][prop];
+      if (prop === 'enabled' && !next[idx].enabled) {
+        next[idx].required = false;
+      }
+      if (prop === 'required' && next[idx].required) {
+        next[idx].enabled = true;
+      }
       return { ...prev, collectFields: next };
     });
   };
 
-  const removeCollectField = (idx) => {
-    setEventDraft((prev) => ({
-      ...prev,
-      collectFields: prev.collectFields.filter((_, i) => i !== idx),
-    }));
+  const updateFormFieldProp = (idx, prop, value) => {
+    setFormDraft((prev) => {
+      if (!prev) return prev;
+      const next = structuredClone(prev.collectFields);
+      next[idx][prop] = value;
+      return { ...prev, collectFields: next };
+    });
   };
 
-  const addCustomCollectField = () => {
-    if (!newFieldDraft.label.trim()) return;
-    const key = newFieldDraft.label
+  const moveFormField = (idx, dir) => {
+    setFormDraft((prev) => {
+      if (!prev) return prev;
+      const target = idx + dir;
+      if (target < 0 || target >= prev.collectFields.length) return prev;
+      const next = structuredClone(prev.collectFields);
+      const [moved] = next.splice(idx, 1);
+      next.splice(target, 0, moved);
+      return { ...prev, collectFields: next };
+    });
+  };
+
+  const removeFormField = (idx) => {
+    setFormDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        collectFields: prev.collectFields.filter((_, i) => i !== idx),
+      };
+    });
+  };
+
+  const addCustomFormField = () => {
+    if (!newFieldDraft.label.trim() || !formDraft) return;
+    const baseKey = newFieldDraft.label
       .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_');
-    const options =
-      newFieldDraft.type === 'select'
-        ? newFieldDraft.optionsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
-    setEventDraft((prev) => ({
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const key =
+      baseKey && !formDraft.collectFields.some((f) => f.key === baseKey)
+        ? baseKey
+        : `${baseKey || 'field'}_${Date.now().toString().slice(-3)}`;
+    const needsOptions = ['select', 'radio', 'checkbox'].includes(newFieldDraft.type);
+    const options = needsOptions
+      ? newFieldDraft.optionsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    setFormDraft((prev) => ({
       ...prev,
       collectFields: [
         ...prev.collectFields,
         {
           key,
           label: newFieldDraft.label.trim(),
+          description: newFieldDraft.description.trim(),
           type: newFieldDraft.type,
           required: newFieldDraft.required,
           enabled: true,
+          isCore: false,
           options,
         },
       ],
     }));
-    setNewFieldDraft({ label: '', type: 'text', required: false, optionsText: '' });
+    setNewFieldDraft({ label: '', description: '', type: 'text', required: false, optionsText: '' });
+  };
+
+  const handlePaymentQrFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setFormConfigMsg({ type: 'error', text: 'Please choose a QR image under 2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFormDraft((prev) => (prev ? { ...prev, paymentQrUrl: reader.result } : prev));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTogglePaymentEnabled = (checked) => {
+    setFormDraft((prev) => {
+      if (!prev) return prev;
+      let nextFields = structuredClone(prev.collectFields);
+      if (checked && !nextFields.some((f) => f.key === 'payment_screenshot' || f.type === 'image')) {
+        nextFields.push({
+          key: 'payment_screenshot',
+          label: 'Payment Success Screenshot',
+          description: 'Upload a clear screenshot showing transaction ID / UTR and paid amount.',
+          type: 'image',
+          required: true,
+          enabled: true,
+          isCore: false,
+          options: [],
+        });
+      }
+      return { ...prev, paymentEnabled: checked, collectFields: nextFields };
+    });
+  };
+
+  const syncUpdatedEvent = (updatedEv) => {
+    setEvents((prev) => prev.map((ev) => (ev.slug === updatedEv.slug ? updatedEv : ev)));
+    if (editingSlug === updatedEv.slug) {
+      setEventDraft(toEditableEvent(updatedEv));
+    }
+    if (formEventSlug === updatedEv.slug) {
+      setFormDraft(toEditableEvent(updatedEv));
+    }
+  };
+
+  const handleSaveFormConfig = async (e) => {
+    e.preventDefault();
+    if (!formDraft || !formEventSlug) return;
+    setFormConfigMsg({ type: '', text: '' });
+    setSavingFormConfig(true);
+    try {
+      const res = await apiRequest(`/committee/events/${formEventSlug}`, {
+        method: 'PATCH',
+        headers: committeeHeaders(),
+        body: JSON.stringify({
+          registrationMode: formDraft.registrationMode,
+          registrationOpen: formDraft.registrationOpen,
+          formTitle: formDraft.formTitle,
+          formDescription: formDraft.formDescription,
+          paymentEnabled: formDraft.paymentEnabled,
+          paymentAmount: formDraft.paymentAmount,
+          paymentInstructions: formDraft.paymentInstructions,
+          paymentQrUrl: formDraft.paymentQrUrl,
+          collectFields: formDraft.collectFields,
+        }),
+      });
+      syncUpdatedEvent(res.event);
+      setFormConfigMsg({
+        type: 'success',
+        text: `Website form saved for "${res.event.title}" (${
+          res.event.registrationOpen ? 'Collecting Data ON' : 'Collecting Stopped'
+        }).`,
+      });
+    } catch (err) {
+      setFormConfigMsg({ type: 'error', text: err.message });
+    } finally {
+      setSavingFormConfig(false);
+    }
+  };
+
+  const handleToggleCollectingData = async () => {
+    if (!formDraft || !formEventSlug) return;
+    setFormConfigMsg({ type: '', text: '' });
+    const nextOpen = !formDraft.registrationOpen;
+    try {
+      const res = await apiRequest(`/committee/events/${formEventSlug}`, {
+        method: 'PATCH',
+        headers: committeeHeaders(),
+        body: JSON.stringify({
+          registrationMode: 'website_form',
+          registrationOpen: nextOpen,
+        }),
+      });
+      syncUpdatedEvent(res.event);
+      setFormConfigMsg({
+        type: 'success',
+        text: nextOpen
+          ? `Started collecting registrations for "${res.event.title}".`
+          : `Stopped collecting registrations for "${res.event.title}".`,
+      });
+    } catch (err) {
+      setFormConfigMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleUpdatePaymentStatus = async (reg, paymentStatus) => {
+    try {
+      const res = await apiRequest(`/committee/registrations/${reg._id}/payment`, {
+        method: 'PATCH',
+        headers: committeeHeaders(),
+        body: JSON.stringify({ paymentStatus }),
+      });
+      setRegistrations((prev) =>
+        prev.map((r) => (r._id === reg._id ? res.registration : r))
+      );
+    } catch {
+      // Ignore transient errors
+    }
   };
 
   const handleSaveEvent = async (e) => {
@@ -370,8 +647,8 @@ export default function PortalPage() {
         .filter(Boolean),
       membershipScope: eventDraft.membershipScope,
       audienceScope: eventDraft.audienceScope,
-      registrationUrl: finalRegUrl,
-      collectFields: eventDraft.collectFields,
+      registrationMode: eventDraft.registrationMode,
+      registrationUrl: eventDraft.registrationMode === 'google_form' ? finalRegUrl : eventDraft.registrationUrl,
     };
 
     try {
@@ -385,9 +662,14 @@ export default function PortalPage() {
         setIsCreatingEvent(false);
         setEditingSlug(res.event.slug);
         setEventDraft(toEditableEvent(res.event));
+        setFormEventSlug(res.event.slug);
+        setFormDraft(toEditableEvent(res.event));
         setEventSaveMsg({
           type: 'success',
-          text: `Event created! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
+          text:
+            res.event.registrationMode === 'website_form'
+              ? 'Event created with Website Form enabled! Configure fields & Start Collecting in the Registrations & Forms tab.'
+              : `Event created! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
         });
       } else {
         const res = await apiRequest(`/committee/events/${editingSlug}`, {
@@ -395,13 +677,13 @@ export default function PortalPage() {
           headers: committeeHeaders(),
           body: JSON.stringify(payload),
         });
-        setEvents((prev) =>
-          prev.map((ev) => (ev.slug === editingSlug ? res.event : ev))
-        );
-        setEventDraft(toEditableEvent(res.event));
+        syncUpdatedEvent(res.event);
         setEventSaveMsg({
           type: 'success',
-          text: `Event saved! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
+          text:
+            res.event.registrationMode === 'website_form'
+              ? 'Event saved with Website Form mode! Configure fields & Start Collecting in the Registrations & Forms tab.'
+              : `Event saved! Google Form URL in DB: ${res.event.registrationUrl || 'None (Link Soon)'}`,
         });
       }
     } catch (err) {
@@ -798,21 +1080,32 @@ export default function PortalPage() {
       'Email',
       'Branch',
       'Year',
+      'Payment Status',
+      'Verified By',
       'Checked In',
       'Custom Responses',
     ];
-    const rows = visibleRegistrations.map((r) => [
-      r.eventTitle,
-      r.fullName,
-      r.institutionType,
-      r.collegeName,
-      r.rollNumber,
-      r.email,
-      r.branch,
-      r.yearOfStudy,
-      r.checkedIn ? 'Yes' : 'No',
-      JSON.stringify(r.customResponses || {}),
-    ]);
+    const rows = visibleRegistrations.map((r) => {
+      const cleanResponses = {};
+      for (const [k, v] of Object.entries(r.customResponses || {})) {
+        cleanResponses[k] =
+          typeof v === 'string' && v.startsWith('data:image/') ? '[Image Uploaded]' : v;
+      }
+      return [
+        r.eventTitle,
+        r.fullName,
+        r.institutionType,
+        r.collegeName,
+        r.rollNumber,
+        r.email,
+        r.branch,
+        r.yearOfStudy,
+        r.paymentStatus || 'not_required',
+        r.verifiedBy || '',
+        r.checkedIn ? 'Yes' : 'No',
+        JSON.stringify(cleanResponses),
+      ];
+    });
     const csv = [header, ...rows]
       .map((cols) => cols.map((c) => `"${String(c || '').replace(/"/g, '""')}"`).join(','))
       .join('\n');
@@ -1134,6 +1427,11 @@ export default function PortalPage() {
                     allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(officer.role),
                   },
                   {
+                    id: 'registrations',
+                    label: `Registrations & Forms (${registrations.length})`,
+                    allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(officer.role),
+                  },
+                  {
                     id: 'blog',
                     label: `Blog & Reports (${blogPosts.length})`,
                     allowed: ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(officer.role),
@@ -1366,6 +1664,40 @@ export default function PortalPage() {
                       </label>
 
                       <div className="form-field">
+                        <span>Registration Mode *</span>
+                        <div className="reg-mode-toggle">
+                          <label className="checkbox-pill">
+                            <input
+                              type="checkbox"
+                              checked={eventDraft.registrationMode !== 'website_form'}
+                              onChange={() =>
+                                setEventDraft((prev) => ({
+                                  ...prev,
+                                  registrationMode: 'google_form',
+                                }))
+                              }
+                            />
+                            Google Form / Link
+                          </label>
+                          <label className="checkbox-pill">
+                            <input
+                              type="checkbox"
+                              checked={eventDraft.registrationMode === 'website_form'}
+                              onChange={() =>
+                                setEventDraft((prev) => ({
+                                  ...prev,
+                                  registrationMode: 'website_form',
+                                }))
+                              }
+                            />
+                            Website Form
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {eventDraft.registrationMode !== 'website_form' ? (
+                      <div className="form-field">
                         <label htmlFor="event-reg-url">Google Form Registration URL</label>
                         <input
                           id="event-reg-url"
@@ -1396,7 +1728,32 @@ export default function PortalPage() {
                             ) : null;
                           })()}
                       </div>
-                    </div>
+                    ) : (
+                      <div className="collect-config-box">
+                        <div className="committee-editor__head">
+                          <div>
+                            <span className="card__mono-tag">WEBSITE FORM MODE ENABLED</span>
+                            <p className="card__text" style={{ margin: '0.25rem 0 0' }}>
+                              Configure form fields, field notes/examples, Payment QR, Start/Stop
+                              Collecting, and view submitted responses in the{' '}
+                              <strong>Registrations &amp; Forms</strong> tab.
+                            </p>
+                          </div>
+                          {!isCreatingEvent && editingSlug && (
+                            <button
+                              type="button"
+                              className="btn btn--dark"
+                              onClick={() => {
+                                selectFormEvent(editingSlug);
+                                setCommitteeTab('registrations');
+                              }}
+                            >
+                              Configure Form &amp; Responses →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="portal-two-col">
                       <label className="form-field">
@@ -1447,108 +1804,6 @@ export default function PortalPage() {
                         }
                       />
                     </label>
-
-                    <div className="collect-config-box">
-                      <div className="collect-config-box__head">
-                        <span className="card__mono-tag">
-                          REGISTRATION DETAILS TO COLLECT
-                        </span>
-                      </div>
-
-                      <div className="collect-field-list">
-                        {eventDraft.collectFields.map((field, idx) => (
-                          <div key={`${field.key}-${idx}`} className="collect-field-row">
-                            <div className="collect-field-row__info">
-                              <strong>{field.label}</strong>
-                              <span>
-                                {field.type}
-                                {field.options?.length ? ` (${field.options.join(', ')})` : ''}
-                              </span>
-                            </div>
-                            <div className="collect-field-row__toggles">
-                              <label className="checkbox-pill">
-                                <input
-                                  type="checkbox"
-                                  checked={field.enabled !== false}
-                                  onChange={() => toggleCollectField(idx, 'enabled')}
-                                />
-                                Collect
-                              </label>
-                              <label className="checkbox-pill">
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(field.required)}
-                                  onChange={() => toggleCollectField(idx, 'required')}
-                                />
-                                Required
-                              </label>
-                              <button
-                                type="button"
-                                className="remove-field-btn"
-                                onClick={() => removeCollectField(idx)}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="add-field-bar">
-                        <input
-                          type="text"
-                          placeholder="New field label (e.g. Team Size / Laptop OS)"
-                          value={newFieldDraft.label}
-                          onChange={(e) =>
-                            setNewFieldDraft({ ...newFieldDraft, label: e.target.value })
-                          }
-                        />
-                        <select
-                          value={newFieldDraft.type}
-                          onChange={(e) =>
-                            setNewFieldDraft({ ...newFieldDraft, type: e.target.value })
-                          }
-                        >
-                          <option value="text">Text</option>
-                          <option value="tel">Phone</option>
-                          <option value="email">Email</option>
-                          <option value="select">Dropdown</option>
-                        </select>
-                        {newFieldDraft.type === 'select' && (
-                          <input
-                            type="text"
-                            placeholder="Options (comma-separated)"
-                            value={newFieldDraft.optionsText}
-                            onChange={(e) =>
-                              setNewFieldDraft({
-                                ...newFieldDraft,
-                                optionsText: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                        <label className="checkbox-pill">
-                          <input
-                            type="checkbox"
-                            checked={newFieldDraft.required}
-                            onChange={(e) =>
-                              setNewFieldDraft({
-                                ...newFieldDraft,
-                                required: e.target.checked,
-                              })
-                            }
-                          />
-                          Req
-                        </label>
-                        <button
-                          type="button"
-                          className="btn btn--dark"
-                          onClick={addCustomCollectField}
-                        >
-                          + Add Field
-                        </button>
-                      </div>
-                    </div>
 
                     {eventSaveMsg.text && (
                       <div className={`status-banner status-banner--${eventSaveMsg.type}`}>
@@ -1810,95 +2065,611 @@ export default function PortalPage() {
               )}
 
               {committeeTab === 'registrations' && (
-                <div className="card">
-                  <div className="committee-roster-head">
-                    <div className="committee-roster-filters">
-                      <div className="form-field committee-roster-filter">
-                        <span>Filter by Event</span>
+                <div className="portal-stack">
+                  <div className="card card--accent-top">
+                    <div className="committee-editor__head">
+                      <div>
+                        <span className="card__mono-tag">WEBSITE REGISTRATION FORM BUILDER</span>
+                        <h3 className="portal-sub-title">
+                          Configure Form Fields, Payment QR &amp; Data Collection
+                        </h3>
+                      </div>
+                      <div className="form-field" style={{ minWidth: '280px' }}>
+                        <span>Select Event to Configure</span>
                         <select
-                          value={regFilterSlug}
-                          onChange={(e) => setRegFilterSlug(e.target.value)}
+                          value={formEventSlug}
+                          onChange={(e) => selectFormEvent(e.target.value)}
                         >
-                          <option value="all">All Events</option>
                           {events.map((ev) => (
                             <option key={ev.slug} value={ev.slug}>
-                              {ev.title}
+                              {ev.title} ·{' '}
+                              {ev.registrationMode === 'website_form'
+                                ? ev.registrationOpen
+                                  ? '[Website Form · Collecting ON]'
+                                  : '[Website Form · Stopped]'
+                                : '[Google Form Mode]'}
                             </option>
                           ))}
                         </select>
                       </div>
-                      <div className="form-field committee-roster-filter">
-                        <span>Search Student / College</span>
-                        <input
-                          type="text"
-                          value={regSearch}
-                          onChange={(e) => setRegSearch(e.target.value)}
-                          placeholder="Name, Roll No., Email, College..."
-                        />
-                      </div>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn--dark"
-                      onClick={exportRegistrationsCsv}
-                    >
-                      Export CSV
-                    </button>
-                  </div>
 
-                  {visibleRegistrations.length === 0 ? (
-                    <p className="card__text">No student registrations match this filter.</p>
-                  ) : (
-                    <div className="table-scroll">
-                      <table className="activity-table">
-                        <thead>
-                          <tr>
-                            <th>Student</th>
-                            <th>College</th>
-                            <th>Roll / Branch</th>
-                            <th>Event</th>
-                            <th>Collected Details</th>
-                            <th>Check-In</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {visibleRegistrations.map((r) => (
-                            <tr key={r._id}>
-                              <td>
-                                <strong>{r.fullName}</strong>
-                                <div className="portal-mini-meta">{r.email}</div>
-                              </td>
-                              <td>{r.collegeName}</td>
-                              <td>
-                                {r.rollNumber} · {r.branch} ({r.yearOfStudy})
-                              </td>
-                              <td>{r.eventTitle}</td>
-                              <td>
-                                {Object.entries(r.customResponses || {}).length === 0 ? (
-                                  <span className="portal-mini-meta">—</span>
-                                ) : (
-                                  Object.entries(r.customResponses).map(([k, v]) => (
-                                    <div key={k} className="portal-mini-meta">
-                                      <strong>{k}:</strong> {String(v)}
-                                    </div>
-                                  ))
+                    {formConfigMsg.text && (
+                      <div
+                        className={`status-banner status-banner--${formConfigMsg.type}`}
+                        style={{ marginTop: '0.85rem' }}
+                      >
+                        {formConfigMsg.text}
+                      </div>
+                    )}
+
+                    {formDraft && (
+                      formDraft.registrationMode !== 'website_form' ? (
+                        <div className="collect-config-box" style={{ marginTop: '1rem' }}>
+                          <div className="committee-editor__head">
+                            <div>
+                              <span className="card__mono-tag">GOOGLE FORM MODE ACTIVE</span>
+                              <p className="card__text" style={{ margin: '0.35rem 0 0' }}>
+                                <strong>{formDraft.title}</strong> is currently using an external
+                                Google Form / link (
+                                {formDraft.registrationUrl || 'no URL added yet'}). Switch it to{' '}
+                                <strong>Website Form</strong> in Events &amp; Calendar (or click
+                                below) to build and open a custom form here.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn--primary"
+                              onClick={() =>
+                                setFormDraft((prev) =>
+                                  prev ? { ...prev, registrationMode: 'website_form' } : prev
+                                )
+                              }
+                            >
+                              Switch to Website Form
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <form
+                          className="portal-form"
+                          style={{ marginTop: '1rem' }}
+                          onSubmit={handleSaveFormConfig}
+                        >
+                          <div className="collect-status-bar">
+                            <div>
+                              <span className="card__mono-tag">COLLECTION STATUS</span>
+                              <div className="collect-status-row">
+                                <span
+                                  className={`tag-pill ${
+                                    formDraft.registrationOpen ? 'tag-pill--crimson' : ''
+                                  }`}
+                                >
+                                  {formDraft.registrationOpen
+                                    ? 'START · COLLECTING DATA LIVE'
+                                    : 'STOPPED · NOT COLLECTING'}
+                                </span>
+                                <span className="portal-mini-meta">
+                                  Toggle live submissions on the public Events page without
+                                  losing your form fields.
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className={`btn ${
+                                formDraft.registrationOpen ? 'btn--dark' : 'btn--primary'
+                              }`}
+                              onClick={handleToggleCollectingData}
+                            >
+                              {formDraft.registrationOpen
+                                ? 'Stop Collecting Data'
+                                : 'Start Collecting Data'}
+                            </button>
+                          </div>
+
+                          <div className="portal-two-col">
+                            <label className="form-field">
+                              <span>Form Title (Shown to Students)</span>
+                              <input
+                                type="text"
+                                value={formDraft.formTitle}
+                                onChange={(e) =>
+                                  setFormDraft({ ...formDraft, formTitle: e.target.value })
+                                }
+                                placeholder={formDraft.title}
+                              />
+                            </label>
+                            <label className="form-field">
+                              <span>Form Description / Filling Instructions</span>
+                              <textarea
+                                rows={2}
+                                value={formDraft.formDescription}
+                                onChange={(e) =>
+                                  setFormDraft({ ...formDraft, formDescription: e.target.value })
+                                }
+                                placeholder="e.g. Fill details carefully as certificates use your Full Name. Pay via QR below if applicable."
+                              />
+                            </label>
+                          </div>
+
+                          <div className="collect-config-box">
+                            <div className="committee-editor__head">
+                              <label className="checkbox-pill">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(formDraft.paymentEnabled)}
+                                  onChange={(e) => handleTogglePaymentEnabled(e.target.checked)}
+                                />
+                                Enable Payment QR &amp; Screenshot Upload
+                              </label>
+                              <span className="portal-mini-meta">
+                                Students scan QR, pay, and upload payment proof pic for your
+                                physical statement check.
+                              </span>
+                            </div>
+
+                            {formDraft.paymentEnabled && (
+                              <div className="payment-config-grid">
+                                <div className="portal-form">
+                                  <div className="portal-two-col">
+                                    <label className="form-field">
+                                      <span>Fee / Amount Label</span>
+                                      <input
+                                        type="text"
+                                        value={formDraft.paymentAmount}
+                                        onChange={(e) =>
+                                          setFormDraft({
+                                            ...formDraft,
+                                            paymentAmount: e.target.value,
+                                          })
+                                        }
+                                        placeholder="e.g. ₹150 per participant"
+                                      />
+                                    </label>
+                                    <label className="form-field">
+                                      <span>Upload Payment QR Image (under 2 MB)</span>
+                                      <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp,image/gif"
+                                        onChange={handlePaymentQrFile}
+                                      />
+                                    </label>
+                                  </div>
+                                  <label className="form-field">
+                                    <span>Or Payment QR Image URL</span>
+                                    <input
+                                      type="text"
+                                      value={formDraft.paymentQrUrl}
+                                      onChange={(e) =>
+                                        setFormDraft({
+                                          ...formDraft,
+                                          paymentQrUrl: e.target.value,
+                                        })
+                                      }
+                                      placeholder="https://... or /media/..."
+                                    />
+                                  </label>
+                                  <label className="form-field">
+                                    <span>Payment Instructions / UPI Note</span>
+                                    <textarea
+                                      rows={2}
+                                      value={formDraft.paymentInstructions}
+                                      onChange={(e) =>
+                                        setFormDraft({
+                                          ...formDraft,
+                                          paymentInstructions: e.target.value,
+                                        })
+                                      }
+                                      placeholder="e.g. Scan QR, pay via GPay/PhonePe, and upload screenshot showing UTR / Transaction ID."
+                                    />
+                                  </label>
+                                </div>
+                                {formDraft.paymentQrUrl && (
+                                  <div className="payment-qr-preview">
+                                    <span className="card__mono-tag">QR PREVIEW</span>
+                                    <img src={formDraft.paymentQrUrl} alt="Event Payment QR" />
+                                  </div>
                                 )}
-                              </td>
-                              <td>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="collect-config-box">
+                            <div className="collect-config-box__head">
+                              <span className="card__mono-tag">
+                                REGISTRATION DETAILS TO COLLECT (ENABLE, MANDATORY &amp; FIELD NOTES)
+                              </span>
+                            </div>
+
+                            <div className="collect-field-list">
+                              {formDraft.collectFields.map((field, idx) => (
+                                <div
+                                  key={`${field.key}-${idx}`}
+                                  className="collect-field-card"
+                                >
+                                  <div className="collect-field-card__top">
+                                    <div className="collect-field-card__meta">
+                                      <input
+                                        type="text"
+                                        className="collect-field-label-input"
+                                        value={field.label}
+                                        onChange={(e) =>
+                                          updateFormFieldProp(idx, 'label', e.target.value)
+                                        }
+                                        placeholder="Field Label"
+                                      />
+                                      <select
+                                        value={field.type}
+                                        disabled={field.isCore && field.key !== 'yearOfStudy'}
+                                        onChange={(e) =>
+                                          updateFormFieldProp(idx, 'type', e.target.value)
+                                        }
+                                      >
+                                        {FIELD_TYPE_OPTIONS.map((opt) => (
+                                          <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <div className="collect-field-row__toggles">
+                                      <label className="checkbox-pill">
+                                        <input
+                                          type="checkbox"
+                                          checked={field.enabled !== false}
+                                          onChange={() => toggleFormFieldFlag(idx, 'enabled')}
+                                        />
+                                        Enable in Form
+                                      </label>
+                                      <label className="checkbox-pill">
+                                        <input
+                                          type="checkbox"
+                                          checked={Boolean(field.required)}
+                                          onChange={() => toggleFormFieldFlag(idx, 'required')}
+                                        />
+                                        Mandatory
+                                      </label>
+                                      <button
+                                        type="button"
+                                        className="checkin-btn"
+                                        onClick={() => moveFormField(idx, -1)}
+                                        disabled={idx === 0}
+                                        title="Move up"
+                                      >
+                                        ↑
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="checkin-btn"
+                                        onClick={() => moveFormField(idx, 1)}
+                                        disabled={idx === formDraft.collectFields.length - 1}
+                                        title="Move down"
+                                      >
+                                        ↓
+                                      </button>
+                                      {!field.isCore && (
+                                        <button
+                                          type="button"
+                                          className="remove-field-btn"
+                                          onClick={() => removeFormField(idx)}
+                                        >
+                                          Remove
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="collect-field-card__sub">
+                                    <input
+                                      type="text"
+                                      value={field.description || ''}
+                                      onChange={(e) =>
+                                        updateFormFieldProp(idx, 'description', e.target.value)
+                                      }
+                                      placeholder="Description / example note to help students fill correctly (optional)"
+                                    />
+                                    {['select', 'radio', 'checkbox'].includes(field.type) && (
+                                      <input
+                                        type="text"
+                                        value={(field.options || []).join(', ')}
+                                        onChange={(e) =>
+                                          updateFormFieldProp(
+                                            idx,
+                                            'options',
+                                            e.target.value
+                                              .split(',')
+                                              .map((s) => s.trim())
+                                              .filter(Boolean)
+                                          )
+                                        }
+                                        placeholder="Options (comma-separated, e.g. Option A, Option B)"
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="add-field-grid">
+                              <input
+                                type="text"
+                                placeholder="New field label (e.g. UTR Number / T-Shirt Size)"
+                                value={newFieldDraft.label}
+                                onChange={(e) =>
+                                  setNewFieldDraft({ ...newFieldDraft, label: e.target.value })
+                                }
+                              />
+                              <select
+                                value={newFieldDraft.type}
+                                onChange={(e) =>
+                                  setNewFieldDraft({ ...newFieldDraft, type: e.target.value })
+                                }
+                              >
+                                {FIELD_TYPE_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                placeholder="Description / helper example (optional)"
+                                value={newFieldDraft.description}
+                                onChange={(e) =>
+                                  setNewFieldDraft({
+                                    ...newFieldDraft,
+                                    description: e.target.value,
+                                  })
+                                }
+                              />
+                              {['select', 'radio', 'checkbox'].includes(newFieldDraft.type) && (
+                                <input
+                                  type="text"
+                                  placeholder="Options (comma-separated)"
+                                  value={newFieldDraft.optionsText}
+                                  onChange={(e) =>
+                                    setNewFieldDraft({
+                                      ...newFieldDraft,
+                                      optionsText: e.target.value,
+                                    })
+                                  }
+                                />
+                              )}
+                              <div className="add-field-grid__actions">
+                                <label className="checkbox-pill">
+                                  <input
+                                    type="checkbox"
+                                    checked={newFieldDraft.required}
+                                    onChange={(e) =>
+                                      setNewFieldDraft({
+                                        ...newFieldDraft,
+                                        required: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  Mandatory
+                                </label>
                                 <button
                                   type="button"
-                                  className={`checkin-btn ${
-                                    r.checkedIn ? 'checkin-btn--done' : ''
-                                  }`}
-                                  onClick={() => handleToggleCheckin(r)}
+                                  className="btn btn--dark"
+                                  onClick={addCustomFormField}
                                 >
-                                  {r.checkedIn ? 'Checked In' : 'Mark Present'}
+                                  + Add Field
                                 </button>
-                              </td>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <button
+                              type="submit"
+                              className="btn btn--primary"
+                              disabled={savingFormConfig}
+                            >
+                              {savingFormConfig ? 'Saving Form…' : 'Save Website Form Settings'}
+                            </button>
+                          </div>
+                        </form>
+                      )
+                    )}
+                  </div>
+
+                  <div className="card">
+                    <div className="committee-roster-head">
+                      <div>
+                        <span className="card__mono-tag">RESPONSES &amp; PAYMENT VERIFICATION</span>
+                        <h3 className="portal-sub-title">
+                          Submitted Registrations ({visibleRegistrations.length})
+                        </h3>
+                      </div>
+                      <div className="committee-roster-filters">
+                        <div className="form-field committee-roster-filter">
+                          <span>Filter by Event</span>
+                          <select
+                            value={regFilterSlug}
+                            onChange={(e) => setRegFilterSlug(e.target.value)}
+                          >
+                            <option value="all">All Events</option>
+                            {events.map((ev) => (
+                              <option key={ev.slug} value={ev.slug}>
+                                {ev.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="form-field committee-roster-filter">
+                          <span>Search Student / College</span>
+                          <input
+                            type="text"
+                            value={regSearch}
+                            onChange={(e) => setRegSearch(e.target.value)}
+                            placeholder="Name, Roll No., Email, College..."
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--dark"
+                        onClick={exportRegistrationsCsv}
+                      >
+                        Export CSV
+                      </button>
+                    </div>
+
+                    {visibleRegistrations.length === 0 ? (
+                      <p className="card__text">No student registrations match this filter.</p>
+                    ) : (
+                      <div className="table-scroll">
+                        <table className="activity-table">
+                          <thead>
+                            <tr>
+                              <th>Student</th>
+                              <th>College</th>
+                              <th>Roll / Branch</th>
+                              <th>Event</th>
+                              <th>Collected Details &amp; Proof Pics</th>
+                              <th>Payment</th>
+                              <th>Check-In</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {visibleRegistrations.map((r) => (
+                              <tr key={r._id}>
+                                <td>
+                                  <strong>{r.fullName || '—'}</strong>
+                                  <div className="portal-mini-meta">{r.email || '—'}</div>
+                                </td>
+                                <td>{r.collegeName || '—'}</td>
+                                <td>
+                                  {[r.rollNumber, r.branch, r.yearOfStudy]
+                                    .filter(Boolean)
+                                    .join(' · ') || '—'}
+                                </td>
+                                <td>{r.eventTitle}</td>
+                                <td>
+                                  {Object.entries(r.customResponses || {}).length === 0 ? (
+                                    <span className="portal-mini-meta">—</span>
+                                  ) : (
+                                    Object.entries(r.customResponses).map(([k, v]) => {
+                                      const isImg =
+                                        typeof v === 'string' &&
+                                        (v.startsWith('data:image/') ||
+                                          /\.(png|jpe?g|webp|gif)(\?|$)/i.test(v));
+                                      return (
+                                        <div key={k} className="portal-mini-meta">
+                                          <strong>{k}:</strong>{' '}
+                                          {isImg ? (
+                                            <button
+                                              type="button"
+                                              className="proof-thumb-btn"
+                                              onClick={() =>
+                                                setPreviewProofImage({
+                                                  src: v,
+                                                  title: `${r.fullName || r.email} · ${k}`,
+                                                  sub: `${r.eventTitle} (${r.rollNumber || r.email})`,
+                                                })
+                                              }
+                                            >
+                                              View Screenshot ↗
+                                            </button>
+                                          ) : Array.isArray(v) ? (
+                                            v.join(', ')
+                                          ) : (
+                                            String(v)
+                                          )}
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </td>
+                                <td>
+                                  {r.paymentStatus && r.paymentStatus !== 'not_required' ? (
+                                    <div className="payment-verify-cell">
+                                      <span
+                                        className={`tag-pill ${
+                                          r.paymentStatus === 'verified'
+                                            ? 'tag-pill--verified'
+                                            : r.paymentStatus === 'rejected'
+                                            ? 'tag-pill--crimson'
+                                            : ''
+                                        }`}
+                                      >
+                                        {r.paymentStatus}
+                                      </span>
+                                      <div className="payment-verify-btns">
+                                        <button
+                                          type="button"
+                                          className="checkin-btn checkin-btn--done"
+                                          onClick={() =>
+                                            handleUpdatePaymentStatus(r, 'verified')
+                                          }
+                                        >
+                                          Verify
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="remove-field-btn"
+                                          onClick={() =>
+                                            handleUpdatePaymentStatus(r, 'rejected')
+                                          }
+                                        >
+                                          Reject
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="portal-mini-meta">Free / N/A</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className={`checkin-btn ${
+                                      r.checkedIn ? 'checkin-btn--done' : ''
+                                    }`}
+                                    onClick={() => handleToggleCheckin(r)}
+                                  >
+                                    {r.checkedIn ? 'Checked In' : 'Mark Present'}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {previewProofImage && (
+                    <div
+                      className="modal-backdrop"
+                      role="dialog"
+                      aria-modal="true"
+                      onClick={() => setPreviewProofImage(null)}
+                    >
+                      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-card__head">
+                          <div>
+                            <span className="card__mono-tag">PAYMENT / IMAGE PROOF</span>
+                            <h3 className="modal-card__title">{previewProofImage.title}</h3>
+                            <p className="portal-mini-meta">{previewProofImage.sub}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="modal-card__close"
+                            aria-label="Close preview"
+                            onClick={() => setPreviewProofImage(null)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <img
+                          src={previewProofImage.src}
+                          alt={previewProofImage.title}
+                          className="proof-modal-img"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>

@@ -4,7 +4,7 @@ const eventRegistrationSchema = new mongoose.Schema(
   {
     eventSlug: { type: String, required: true },
     eventTitle: { type: String, required: true },
-    fullName: { type: String, required: true, trim: true },
+    fullName: { type: String, default: '', trim: true },
     institutionType: {
       type: String,
       enum: ['uceou', 'other_college'],
@@ -13,14 +13,21 @@ const eventRegistrationSchema = new mongoose.Schema(
     collegeName: {
       type: String,
       trim: true,
-      default: 'UCEOU (Osmania University)',
+      default: 'OUCE (Osmania University)',
     },
-    rollNumber: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
-    branch: { type: String, required: true, trim: true },
-    yearOfStudy: { type: String, required: true, trim: true },
+    rollNumber: { type: String, default: '', trim: true },
+    email: { type: String, default: '', trim: true, lowercase: true },
+    branch: { type: String, default: '', trim: true },
+    yearOfStudy: { type: String, default: '', trim: true },
     customResponses: { type: mongoose.Schema.Types.Mixed, default: {} },
     checkedIn: { type: Boolean, default: false },
+    paymentStatus: {
+      type: String,
+      enum: ['not_required', 'pending', 'verified', 'rejected'],
+      default: 'not_required',
+    },
+    paymentNote: { type: String, default: '', trim: true },
+    verifiedBy: { type: String, default: '', trim: true },
   },
   { timestamps: true }
 );
