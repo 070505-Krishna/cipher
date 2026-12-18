@@ -21,13 +21,19 @@ const WEAK_PASSWORDS = new Set([
 
 export const ROLE_HIERARCHY = Object.freeze({
   President: 4,
-  'Vice President': 3,
+  'Technical Secretary': 4,
+  'Vice President': 2,
   'General Secretary': 2,
-  'Technical Secretary': 2,
   Treasurer: 1,
   'Technical Head': 1,
   'Student Coordinator': 1,
 });
+
+export const SUPER_ADMIN_ROLES = Object.freeze(['President', 'Technical Secretary']);
+
+export function isSuperAdminRole(role) {
+  return SUPER_ADMIN_ROLES.includes(String(role || '').trim());
+}
 
 export const VALID_EXEC_ROLES = Object.freeze(Object.keys(ROLE_HIERARCHY));
 

@@ -550,7 +550,7 @@ router.get(
   '/committee/accounts',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President'),
+  requireRole('President', 'Technical Secretary'),
   async (_req, res, next) => {
     try {
       const [accounts, auditLog] = await Promise.all([
@@ -568,7 +568,7 @@ router.post(
   '/committee/accounts',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const account = await createExecutiveAccount(req.body || {}, req.officer);
@@ -590,7 +590,7 @@ router.patch(
   '/committee/accounts/:userId',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const account = await updateExecutiveAccount(req.params.userId, req.body || {}, req.officer);
@@ -646,7 +646,7 @@ router.delete(
   '/committee/events/:slug',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const removed = await deleteEventBySlug(req.params.slug);
@@ -663,7 +663,7 @@ router.get(
   '/committee/ctf',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'Technical Secretary', 'Technical Head'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary', 'Technical Head'),
   async (_req, res, next) => {
     try {
       const challenges = await getAllCtfChallenges();
@@ -678,7 +678,7 @@ router.post(
   '/committee/ctf',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'Technical Secretary', 'Technical Head'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary', 'Technical Head'),
   async (req, res, next) => {
     try {
       const challenge = await createCtfChallenge(req.body || {});
@@ -700,7 +700,7 @@ router.patch(
   '/committee/ctf/:id',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'Technical Secretary', 'Technical Head'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary', 'Technical Head'),
   async (req, res, next) => {
     try {
       const challenge = await updateCtfChallenge(req.params.id, req.body || {});
@@ -722,7 +722,7 @@ router.delete(
   '/committee/ctf/:id',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'Technical Secretary'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const removed = await deleteCtfChallenge(req.params.id);
@@ -807,7 +807,7 @@ router.get(
   '/committee/applications',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (_req, res, next) => {
     try {
       const applications = await getMemberApplications();
@@ -822,7 +822,7 @@ router.patch(
   '/committee/applications/:id',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const application = await updateMemberApplicationStatus(req.params.id, req.body?.status);
@@ -844,7 +844,7 @@ router.post(
   '/committee/announcements',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const announcement = await createAnnouncement(req.body || {});
@@ -866,7 +866,7 @@ router.delete(
   '/committee/announcements/:id',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const removed = await deleteAnnouncement(req.params.id);
@@ -883,7 +883,7 @@ router.post(
   '/committee/team',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const member = await createTeamMember(req.body || {});
@@ -905,7 +905,7 @@ router.patch(
   '/committee/team/:orderOrName',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const member = await updateTeamMember(req.params.orderOrName, req.body || {});
@@ -927,7 +927,7 @@ router.delete(
   '/committee/team/:order',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President', 'General Secretary'),
+  requireRole('President', 'Technical Secretary', 'Vice President', 'General Secretary'),
   async (req, res, next) => {
     try {
       const removed = await deleteTeamMember(req.params.order);
@@ -993,7 +993,7 @@ router.patch(
   '/committee/settings',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const settings = await updateSiteSettings(req.body || {});
@@ -1068,7 +1068,7 @@ router.delete(
   '/committee/blogs/:slug',
   requireCommitteeAuth,
   requirePasswordChanged,
-  requireRole('President', 'Vice President'),
+  requireRole('President', 'Technical Secretary'),
   async (req, res, next) => {
     try {
       const removed = await deleteBlogPost(req.params.slug);

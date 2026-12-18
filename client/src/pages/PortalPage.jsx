@@ -312,11 +312,11 @@ export default function PortalPage() {
     }
 
     const role = currentOfficer?.role || '';
-    const isPresident = role === 'President';
-    const canEvents = ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(role);
-    const canApps = ['President', 'Vice President', 'General Secretary'].includes(role);
-    const canCtf = ['President', 'Vice President', 'Technical Secretary', 'Technical Head'].includes(role);
-    const canBlogs = ['President', 'Vice President', 'General Secretary', 'Technical Secretary'].includes(role);
+    const isSuperAdmin = ['President', 'Technical Secretary'].includes(role);
+    const canEvents = ['President', 'Technical Secretary', 'Vice President', 'General Secretary'].includes(role);
+    const canApps = ['President', 'Technical Secretary', 'Vice President', 'General Secretary'].includes(role);
+    const canCtf = ['President', 'Technical Secretary', 'Vice President', 'General Secretary', 'Technical Head'].includes(role);
+    const canBlogs = ['President', 'Technical Secretary', 'Vice President', 'General Secretary'].includes(role);
 
     const [regsRes, appsRes, teamRes, annRes, galRes, ctfRes, accRes, blogRes, settingsRes] =
       await Promise.all([
@@ -326,7 +326,7 @@ export default function PortalPage() {
         apiRequest('/announcements'),
         apiRequest('/gallery'),
         canCtf ? apiRequest('/committee/ctf', { headers }) : Promise.resolve({ challenges: [] }),
-        isPresident ? apiRequest('/committee/accounts', { headers }) : Promise.resolve({ accounts: [], auditLog: [] }),
+        isSuperAdmin ? apiRequest('/committee/accounts', { headers }) : Promise.resolve({ accounts: [], auditLog: [] }),
         canBlogs ? apiRequest('/committee/blogs', { headers }) : Promise.resolve({ posts: [] }),
         apiRequest('/settings'),
       ]);
@@ -1444,26 +1444,28 @@ export default function PortalPage() {
                   {
                     id: 'ctf',
                     label: `CTFs (${ctfChallenges.length})`,
-                    allowed: ['President', 'Vice President', 'Technical Secretary', 'Technical Head'].includes(officer.role),
+                    allowed: ['President', 'Technical Secretary', 'Vice President', 'General Secretary', 'Technical Head'].includes(officer.role),
                   },
                   {
                     id: 'applications',
                     label: `Applications (${applications.length})`,
-                    allowed: ['President', 'Vice President', 'General Secretary'].includes(officer.role),
+                    allowed: ['President', 'Technical Secretary', 'Vice President', 'General Secretary'].includes(officer.role),
                   },
                   {
                     id: 'community',
                     label: 'Notices & Team',
-                    allowed: ['President', 'Vice President', 'General Secretary'].includes(officer.role),
+                    allowed: ['President', 'Technical Secretary', 'Vice President', 'General Secretary'].includes(officer.role),
                   },
                   {
                     id: 'settings',
                     label: 'Site & Social Links',
-                    allowed: ['President', 'Vice President'].includes(officer.role),
+                    allowed: ['President', 'Technical Secretary'].includes(officer.role),
                   },
                   {
                     id: 'accounts',
-                    label: officer.role === 'President' ? 'IDs, Passwords & Audit' : 'My Account & Security',
+                    label: ['President', 'Technical Secretary'].includes(officer.role)
+                      ? 'IDs, Passwords & Audit'
+                      : 'My Account & Security',
                     allowed: true,
                   },
                 ]
@@ -1546,13 +1548,15 @@ export default function PortalPage() {
                             >
                               {eventDraft.status === 'past' ? 'Reopen Upcoming' : 'Mark Done ✓'}
                             </button>
-                            <button
-                              type="button"
-                              className="remove-field-btn"
-                              onClick={() => handleDeleteEvent(editingSlug)}
-                            >
-                              Delete Event
-                            </button>
+                            {['President', 'Technical Secretary'].includes(officer.role) && (
+                              <button
+                                type="button"
+                                className="remove-field-btn"
+                                onClick={() => handleDeleteEvent(editingSlug)}
+                              >
+                                Delete Event
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -1937,13 +1941,15 @@ export default function PortalPage() {
                               <code>{ch.flag}</code>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            className="remove-field-btn"
-                            onClick={() => handleDeleteCtfChallenge(ch.id)}
-                          >
-                            Delete
-                          </button>
+                          {['President', 'Technical Secretary'].includes(officer.role) && (
+                            <button
+                              type="button"
+                              className="remove-field-btn"
+                              onClick={() => handleDeleteCtfChallenge(ch.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -3123,13 +3129,15 @@ export default function PortalPage() {
                             >
                               Edit
                             </button>
-                            <button
-                              type="button"
-                              className="remove-field-btn"
-                              onClick={() => handleDeleteBlogPost(post.slug)}
-                            >
-                              Delete
-                            </button>
+                            {['President', 'Technical Secretary'].includes(officer.role) && (
+                              <button
+                                type="button"
+                                className="remove-field-btn"
+                                onClick={() => handleDeleteBlogPost(post.slug)}
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -3215,9 +3223,9 @@ export default function PortalPage() {
               {committeeTab === 'accounts' && (
                 <div className="portal-two-col">
                   <div className="portal-stack">
-                    {officer.role === 'President' && (
+                    {['President', 'Technical Secretary'].includes(officer.role) && (
                     <form className="card card--accent-top" onSubmit={handleCreateExecutiveAccount}>
-                      <span className="card__mono-tag">EXECUTIVE ACCOUNTS (PRESIDENT ONLY)</span>
+                      <span className="card__mono-tag">EXECUTIVE ACCOUNTS (ADMIN ONLY)</span>
                       <h3 className="portal-sub-title">Create Executive ID &amp; Password</h3>
                       {accountMsg.text && (
                         <div className={`status-banner status-banner--${accountMsg.type}`}>
@@ -3289,7 +3297,7 @@ export default function PortalPage() {
                     <form className="card" onSubmit={handleChangeOwnPassword}>
                       <span className="card__mono-tag">MY CREDENTIALS</span>
                       <h3 className="portal-sub-title">Change My Password ({officer.userId})</h3>
-                      {officer.role !== 'President' && accountMsg.text && (
+                      {!['President', 'Technical Secretary'].includes(officer.role) && accountMsg.text && (
                         <div className={`status-banner status-banner--${accountMsg.type}`}>
                           {accountMsg.text}
                         </div>
@@ -3368,7 +3376,7 @@ export default function PortalPage() {
                     </form>
                   </div>
 
-                  {officer.role === 'President' && (
+                  {['President', 'Technical Secretary'].includes(officer.role) && (
                   <div className="portal-stack">
                     <div className="card">
                       <span className="card__mono-tag">ACTIVE EXECUTIVE ROSTER</span>

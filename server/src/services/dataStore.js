@@ -20,6 +20,7 @@ import {
   VALID_EXEC_ROLES,
   getRoleRank,
   hashPassword,
+  isSuperAdminRole,
   sanitizeUrl,
   timingSafeStringEqual,
   validatePasswordStrength,
@@ -542,10 +543,11 @@ export async function listExecutiveAccounts() {
 }
 
 export async function createExecutiveAccount(payload, actorOfficer = null) {
-  if (actorOfficer && actorOfficer.role !== 'President') {
-    throw Object.assign(new Error('Only the President can create executive accounts.'), {
-      statusCode: 403,
-    });
+  if (actorOfficer && !isSuperAdminRole(actorOfficer.role)) {
+    throw Object.assign(
+      new Error('Only the President or Technical Secretary can create executive accounts.'),
+      { statusCode: 403 }
+    );
   }
 
   const userId = asCleanExecUserId(payload.userId, { field: 'User ID' });
@@ -555,7 +557,11 @@ export async function createExecutiveAccount(payload, actorOfficer = null) {
   if (!VALID_EXEC_ROLES.includes(role)) {
     throw badRequest(`Invalid executive role. Allowed roles: ${VALID_EXEC_ROLES.join(', ')}.`);
   }
-  if (actorOfficer && getRoleRank(role) >= getRoleRank(actorOfficer.role) && actorOfficer.role !== 'President') {
+  if (
+    actorOfficer &&
+    getRoleRank(role) >= getRoleRank(actorOfficer.role) &&
+    !isSuperAdminRole(actorOfficer.role)
+  ) {
     throw Object.assign(new Error('Cannot assign a role equal to or higher than your own.'), {
       statusCode: 403,
     });
@@ -604,10 +610,11 @@ export async function createExecutiveAccount(payload, actorOfficer = null) {
 }
 
 export async function updateExecutiveAccount(userId, updates, actorOfficer = null) {
-  if (actorOfficer && actorOfficer.role !== 'President') {
-    throw Object.assign(new Error('Only the President can modify executive accounts.'), {
-      statusCode: 403,
-    });
+  if (actorOfficer && !isSuperAdminRole(actorOfficer.role)) {
+    throw Object.assign(
+      new Error('Only the President or Technical Secretary can modify executive accounts.'),
+      { statusCode: 403 }
+    );
   }
 
   const normId = asPrimitiveString(userId, 64).toLowerCase();
@@ -651,13 +658,13 @@ export async function updateExecutiveAccount(userId, updates, actorOfficer = nul
     if (!VALID_EXEC_ROLES.includes(nextRole)) {
       throw badRequest(`Invalid executive role. Allowed roles: ${VALID_EXEC_ROLES.join(', ')}.`);
     }
-    if (target.role === 'President' && nextRole !== 'President') {
+    if (isSuperAdminRole(target.role) && !isSuperAdminRole(nextRole)) {
       const allAccounts = await listExecutiveAccounts();
-      const otherActivePresidents = allAccounts.filter(
-        (a) => a.active && a.role === 'President' && a.userId.toLowerCase() !== normId
+      const otherActiveAdmins = allAccounts.filter(
+        (a) => a.active && isSuperAdminRole(a.role) && a.userId.toLowerCase() !== normId
       );
-      if (otherActivePresidents.length === 0) {
-        throw badRequest('Cannot demote the only active President account.');
+      if (otherActiveAdmins.length === 0) {
+        throw badRequest('Cannot demote the only active Admin (President / Technical Secretary) account.');
       }
     }
     if (nextRole !== target.role) bumpTokenVersion = true;
@@ -668,13 +675,13 @@ export async function updateExecutiveAccount(userId, updates, actorOfficer = nul
     if (!nextActive && actorOfficer && target.userId.toLowerCase() === actorOfficer.userId.toLowerCase()) {
       throw badRequest('You cannot deactivate your own executive account.');
     }
-    if (!nextActive && target.role === 'President') {
+    if (!nextActive && isSuperAdminRole(target.role)) {
       const allAccounts = await listExecutiveAccounts();
-      const otherActivePresidents = allAccounts.filter(
-        (a) => a.active && a.role === 'President' && a.userId.toLowerCase() !== normId
+      const otherActiveAdmins = allAccounts.filter(
+        (a) => a.active && isSuperAdminRole(a.role) && a.userId.toLowerCase() !== normId
       );
-      if (otherActivePresidents.length === 0) {
-        throw badRequest('Cannot deactivate the only active President account.');
+      if (otherActiveAdmins.length === 0) {
+        throw badRequest('Cannot deactivate the only active Admin (President / Technical Secretary) account.');
       }
     }
     if (nextActive !== target.active) bumpTokenVersion = true;
